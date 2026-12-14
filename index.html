@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title id="page-title">Scoutdrive</title>
-<meta name="app-version" content="2026-12-14-2">
+<meta name="app-version" content="2026-12-14-4">
 
 <!-- ── AUTO-ACTUALIZACIÓN — comprueba si hay una versión más reciente
      publicada (al abrir la app y cada vez que se vuelve a ella tras
@@ -1439,7 +1439,7 @@ body.solo-lectura .ed-panel-form {
     <button class="nav-tab" id="tab-equipos" onclick="navTo('equipos-db')">🏟️ Equipos</button>
     <button class="nav-tab" id="tab-partidos" onclick="navTo('partidos')">🎬 Partidos</button>
     <button class="nav-tab" id="tab-goles" onclick="navTo('goles')">⚽ Goles</button>
-    <button class="nav-tab" id="tab-edicion" onclick="navTo('edicion-video')">✂️ Edición vídeo</button>
+    <button class="nav-tab" id="tab-edicion" onclick="navTo('edicion-video')" style="display:none">✂️ Edición vídeo</button>
     <button class="nav-tab" id="tab-scouting" onclick="navTo('scouting')" style="display:none">🔭 Scouting</button>
     <button class="nav-tab" id="tab-config" onclick="navTo('config')">⚙️ Config.</button>
     <button class="nav-tab" id="tab-admin" onclick="navTo('admin')" style="display:none;color:var(--naranja-cl)">🛡️ Admin</button>
@@ -2316,6 +2316,8 @@ body.solo-lectura .ed-panel-form {
       <button class="ved-tool-btn" data-tool="triangulo" onclick="_vedElegirHerramienta('triangulo')">△ Triángulo</button>
       <button class="ved-tool-btn" data-tool="enlace" onclick="_vedElegirHerramienta('enlace')">⛓️ Enlazar jugadores</button>
       <button class="ved-tool-btn" data-tool="texto" onclick="_vedElegirHerramienta('texto')">🔤 Texto</button>
+      <div class="ved-toolbar-sep"></div>
+      <button class="ved-tool-btn" data-tool="editar" onclick="_vedElegirHerramienta('editar')" title="Toca una forma ya dibujada para cambiarle el color, moverla o borrarla">🖱️ Editar forma</button>
       <button class="btn b-azul b-sm" id="ved-btn-terminar-enlace" style="display:none" onclick="_vedTerminarEnlace()">✓ Terminar enlace</button>
       <div class="ved-toolbar-sep"></div>
       <div class="ved-color-sw on" style="background:#f85149" data-color="#f85149" onclick="_vedElegirColor('#f85149',this)"></div>
@@ -2330,6 +2332,33 @@ body.solo-lectura .ed-panel-form {
         <button class="btn b-ghost b-sm" onclick="_vedCancelarDibujo()">✕ Cancelar</button>
         <button class="btn b-verde b-sm" onclick="_vedGuardarDibujo()">💾 Guardar dibujos</button>
       </div>
+    </div>
+    <div class="ved-toolbar" id="ved-seleccion-forma" style="display:none;margin-top:8px">
+      <span style="font-size:11px;color:var(--gris)">Forma seleccionada:</span>
+      <div class="ved-color-sw ved-color-sw-sel" style="background:#f85149" data-color="#f85149" onclick="_vedCambiarColorSeleccion('#f85149',this)"></div>
+      <div class="ved-color-sw ved-color-sw-sel" style="background:#e3b341" data-color="#e3b341" onclick="_vedCambiarColorSeleccion('#e3b341',this)"></div>
+      <div class="ved-color-sw ved-color-sw-sel" style="background:#39d3f0" data-color="#39d3f0" onclick="_vedCambiarColorSeleccion('#39d3f0',this)"></div>
+      <div class="ved-color-sw ved-color-sw-sel" style="background:#3fb950" data-color="#3fb950" onclick="_vedCambiarColorSeleccion('#3fb950',this)"></div>
+      <div class="ved-color-sw ved-color-sw-sel" style="background:#e6edf3" data-color="#e6edf3" onclick="_vedCambiarColorSeleccion('#e6edf3',this)"></div>
+      <div class="ved-toolbar-sep"></div>
+      <button class="btn b-rojo b-sm" onclick="_vedEliminarFormaSeleccionada()">🗑 Eliminar esta forma</button>
+      <button class="btn b-ghost b-sm" onclick="_vedDeseleccionarForma()">✕ Deseleccionar</button>
+      <span style="font-size:10px;color:var(--gris);margin-left:auto">Arrástrala para moverla</span>
+    </div>
+    <div class="ved-toolbar" id="ved-tiempo-panel" style="display:none;margin-top:8px">
+      <label style="display:flex;align-items:center;gap:7px;font-size:11px;color:var(--blanco);cursor:pointer">
+        <input type="checkbox" id="ved-dib-todo-el-corte" checked style="width:auto" onchange="_vedCambiarTiempoDibujo()">
+        👁️ Visible todo el corte
+      </label>
+      <div id="ved-dib-rango" style="display:none;align-items:center;gap:6px;flex-wrap:wrap">
+        <span style="font-size:11px;color:var(--gris)">⏱ Aparece en el segundo</span>
+        <input type="number" id="ved-dib-t0" min="0" step="0.5" value="0" style="width:60px" onchange="_vedCambiarTiempoDibujo()">
+        <button class="btn b-ghost b-sm" onclick="_vedUsarMomentoActual()" title="Usa el punto exacto donde esté ahora el reproductor de arriba">📍 Usar momento actual</button>
+        <span style="font-size:11px;color:var(--gris)">y dura</span>
+        <input type="number" id="ved-dib-dur" min="0.5" step="0.5" value="3" style="width:55px" onchange="_vedCambiarTiempoDibujo()">
+        <span style="font-size:11px;color:var(--gris)">s</span>
+      </div>
+      <span id="ved-dib-tiempo-info" style="font-size:9.5px;color:var(--gris);margin-left:auto"></span>
     </div>
   </div>
 </div>
@@ -2360,6 +2389,42 @@ body.solo-lectura .ed-panel-form {
     <div class="add-partido-footer">
       <button class="btn-cancel-partido" onclick="cerrarNuevoProyectoVideo()">Cancelar</button>
       <button class="btn-guardar-partido" onclick="_vedCrearProyecto()">💾 Crear proyecto</button>
+    </div>
+  </div>
+</div>
+
+<!-- Editar nombre/etiqueta y categoría de un corte ya creado -->
+<div class="add-partido-modal" id="ved-modal-editar-corte" onclick="if(event.target===this)cerrarEditarCorte()">
+  <div class="add-partido-box">
+    <div class="add-partido-hdr">
+      <span>✏️ Renombrar corte</span>
+      <button style="background:none;border:none;color:var(--gris);cursor:pointer;font-size:18px" onclick="cerrarEditarCorte()">✕</button>
+    </div>
+    <div class="add-partido-body">
+      <div class="apf">
+        <label>Categoría</label>
+        <select id="ved-ec-categoria">
+          <option value="">(sin categoría)</option>
+          <option>Ataque organizado</option>
+          <option>Transición ofensiva</option>
+          <option>Repliegue defensivo</option>
+          <option>Transición defensiva</option>
+          <option>Saque de banda</option>
+          <option>Córner</option>
+          <option>Falta</option>
+          <option>Saque de puerta</option>
+          <option>Otra</option>
+        </select>
+      </div>
+      <div class="apf">
+        <label>Etiqueta / texto — para saber de un vistazo qué acción es</label>
+        <input type="text" id="ved-ec-etiqueta" placeholder="Ej. 'Córner min 23' o 'Pérdida en salida de balón'">
+      </div>
+      <input type="hidden" id="ved-ec-corte-id">
+    </div>
+    <div class="add-partido-footer">
+      <button class="btn-cancel-partido" onclick="cerrarEditarCorte()">Cancelar</button>
+      <button class="btn-guardar-partido" onclick="_vedGuardarEdicionCorte()">💾 Guardar</button>
     </div>
   </div>
 </div>
@@ -2989,6 +3054,15 @@ body.solo-lectura .ed-panel-form {
         </label>
         <p style="font-size:9px;color:var(--gris2);margin:4px 0 0">Sus listas son privadas: nadie más las ve, ni siquiera otro administrador. Solo el super admin puede conceder o quitar este acceso.</p>
         <p id="mu-scouting-bloqueado-aviso" style="display:none;font-size:9px;color:var(--dorado,#c99a2e);margin:4px 0 0">🔒 Solo el super admin puede cambiar esto.</p>
+      </div>
+      <div class="apf" id="mu-video-wrap">
+        <label>✂️ Acceso a Edición de vídeo</label>
+        <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--blanco);cursor:pointer">
+          <input type="checkbox" id="mu-video-permanente" style="width:auto">
+          Tiene acceso a la sección "✂️ Edición vídeo"
+        </label>
+        <p style="font-size:9px;color:var(--gris2);margin:8px 0 0">Sin esto marcado, esta cuenta no verá la pestaña "✂️ Edición vídeo". Solo tú (super admin) puedes conceder o quitar este acceso.</p>
+        <p id="mu-video-bloqueado-aviso" style="display:none;font-size:9px;color:var(--dorado,#c99a2e);margin:4px 0 0">🔒 Solo el super admin puede cambiar esto.</p>
       </div>
       <input type="hidden" id="mu-edit-id">
     </div>
@@ -4790,9 +4864,9 @@ function renderDrawerSecciones(){
     {sec:'equipos-db',ic:'🏟️',lbl:'Equipos'},
     {sec:'partidos',ic:'🎬',lbl:'Partidos'},
     {sec:'goles',ic:'⚽',lbl:'Goles'},
-    {sec:'edicion-video',ic:'✂️',lbl:'Edición vídeo'},
     {sec:'config',ic:'⚙️',lbl:'Config.'},
   ];
+  if(typeof puedeVerVideoActual==='function' && puedeVerVideoActual()) secciones.push({sec:'edicion-video',ic:'✂️',lbl:'Edición vídeo'});
   if(typeof puedeVerScoutingActual==='function' && puedeVerScoutingActual()) secciones.push({sec:'scouting',ic:'🔭',lbl:'Scouting'});
   if(typeof esAdminActual==='function' && esAdminActual()) secciones.push({sec:'admin',ic:'🛡️',lbl:'Admin'});
   wrap.innerHTML=secciones.map(s=>{
@@ -16181,6 +16255,13 @@ function actualizarPanelAdmin() {
   const tabScouting = document.getElementById('tab-scouting');
   if (tabScouting) tabScouting.style.display = window._puedeVerScouting ? '' : 'none';
 
+  // Acceso a la sección "✂️ Edición de vídeo" — igual que Scouting,
+  // restringido por defecto y concedido cuenta por cuenta desde Admin >
+  // Cuentas (ver mu-video-wrap/guardarUsuario), solo por el super admin.
+  window._puedeVerVideo = window._esSuperAdmin || !!sesion.puedeVerVideo;
+  const tabEdicion = document.getElementById('tab-edicion');
+  if (tabEdicion) tabEdicion.style.display = window._puedeVerVideo ? '' : 'none';
+
   // Aplicar clase solo-lectura al body para ocultar botones de edición
   // via CSS sin necesidad de tocar cada render individualmente
   document.body.classList.toggle('solo-lectura', !esAdmin);
@@ -16197,6 +16278,13 @@ function actualizarPanelAdmin() {
   // tenía abierta en otra pestaña y esta función se vuelve a llamar),
   // se le saca de ahí igual que del resto de secciones restringidas.
   if (!window._puedeVerScouting && (typeof currentSection !== 'undefined') && currentSection === 'scouting') {
+    navTo('jugadores-db');
+  }
+  // Igual, pero para Edición de vídeo: si se le quita el acceso (o le
+  // caduca la prueba) mientras está dentro, se le saca tanto de la lista
+  // de proyectos como del editor de un proyecto concreto.
+  if (!window._puedeVerVideo && (typeof currentSection !== 'undefined') &&
+      (currentSection === 'edicion-video' || currentSection === 'edicion-video-ed')) {
     navTo('jugadores-db');
   }
 
@@ -16246,6 +16334,18 @@ function esSuperAdminActual() {
  *  el super admin, ver mu-scouting-wrap). */
 function puedeVerScoutingActual() {
   return window._puedeVerScouting === true;
+}
+
+/** true si el usuario actual puede entrar en "✂️ Edición de vídeo", ya
+ *  sea por acceso permanente o por tener una prueba de 15 días todavía
+ *  no caducada (ver actualizarPanelAdmin(), donde se calcula). */
+function puedeVerVideoActual() {
+  return window._puedeVerVideo === true;
+}
+
+/** Texto para la columna "✂️ Vídeo" de Admin > Cuentas: tiene acceso o no. */
+function _vedTextoAccesoVideoAdmin(u, esSuperAdmin) {
+  return (esSuperAdmin || u.puedeVerVideo) ? '✂️ Sí' : '—';
 }
 
 /** true si el usuario actual puede ver (y, si es admin, editar) contenido
@@ -16904,7 +17004,7 @@ async function cargarUsuariosAdmin() {
   <table class="admin-tabla">
     <thead>
       <tr>
-        <th>Email</th><th>Nombre</th><th>Equipo</th><th>Rol</th><th>Estado</th><th>🔭 Scouting</th>
+        <th>Email</th><th>Nombre</th><th>Equipo</th><th>Rol</th><th>Estado</th><th>🔭 Scouting</th><th>✂️ Vídeo</th>
         <th>Último acceso</th><th>Acciones</th>
       </tr>
     </thead>
@@ -16925,6 +17025,7 @@ async function cargarUsuariosAdmin() {
           <td data-label="Rol"><span class="admin-rol-badge admin-rol-${u.rol}">${u.rol==='admin'?'🛡️ Admin':'👤 Usuario'}</span></td>
           <td data-label="Estado"><span class="admin-estado-badge ${u.activo?'activo':'inactivo'}">${u.activo?'✅ Activo':'🚫 Desactivado'}</span></td>
           <td data-label="Scouting">${(esSuperAdmin||u.puedeVerScouting)?'🔭 Sí':'—'}</td>
+          <td data-label="Vídeo">${_vedTextoAccesoVideoAdmin(u,esSuperAdmin)}</td>
           <td data-label="Último acceso" style="font-size:10px;color:var(--gris)">${fechaAcceso}</td>
           <td data-label="Acciones" class="admin-acciones">
             <button class="btn b-ghost admin-btn-accion" onclick="editarUsuarioAdmin('${u.id}')">✏️ Editar</button>
@@ -17123,6 +17224,11 @@ function abrirModalNuevoUsuario() {
   document.getElementById('mu-scouting').checked = false;
   document.getElementById('mu-scouting').disabled = !esSuperAdminActual();
   document.getElementById('mu-scouting-bloqueado-aviso').style.display = esSuperAdminActual() ? 'none' : '';
+  // Acceso a Edición de vídeo: mismo criterio que Scouting — un usuario
+  // nuevo nunca nace con acceso, solo el super admin puede concederlo.
+  document.getElementById('mu-video-permanente').checked = false;
+  document.getElementById('mu-video-permanente').disabled = !esSuperAdminActual();
+  document.getElementById('mu-video-bloqueado-aviso').style.display = esSuperAdminActual() ? 'none' : '';
   document.getElementById('modal-usuario-titulo').textContent = '➕ Nuevo usuario';
   document.getElementById('modal-usuario').classList.add('open');
 }
@@ -17167,6 +17273,11 @@ async function editarUsuarioAdmin(id) {
   document.getElementById('mu-scouting').checked = esSuperAdmin || !!u.puedeVerScouting;
   document.getElementById('mu-scouting').disabled = esSuperAdmin || !esSuperAdminActual();
   document.getElementById('mu-scouting-bloqueado-aviso').style.display = (!esSuperAdmin && !esSuperAdminActual()) ? '' : 'none';
+  // Acceso a Edición de vídeo: el super admin siempre lo tiene (igual que
+  // Scouting) y solo él puede tocar esta casilla/prueba para el resto.
+  document.getElementById('mu-video-permanente').checked = esSuperAdmin || !!u.puedeVerVideo;
+  document.getElementById('mu-video-permanente').disabled = esSuperAdmin || !esSuperAdminActual();
+  document.getElementById('mu-video-bloqueado-aviso').style.display = (!esSuperAdmin && !esSuperAdminActual()) ? '' : 'none';
   document.getElementById('modal-usuario-titulo').textContent = '✏️ Editar usuario';
   document.getElementById('modal-usuario').classList.add('open');
 }
@@ -17192,6 +17303,7 @@ async function guardarUsuario() {
   // mandarlo sin más nunca concede nada que el servidor no vaya a
   // permitir igualmente.
   const puedeVerScouting = document.getElementById('mu-scouting').checked;
+  const puedeVerVideo = document.getElementById('mu-video-permanente').checked;
 
   if (!email) { toast('El email es obligatorio', true); return; }
   if (!verTodo && !ligasPermitidas.length) { toast('Marca al menos una liga, o activa "Ver todo"', true); return; }
@@ -17228,11 +17340,11 @@ async function guardarUsuario() {
     // ahora acepta un hashPassNuevo opcional y lo guarda en el mismo
     // paso. La acción 'cambiarPassword' se deja intacta en el backend
     // por si algo más la usa, pero esta pantalla ya no la necesita.
-    resultado = await _apiAdmin('editarUsuario', { datos: { id: editId, nombre, rol, activo, ligasPermitidas, equipo, puedeVerScouting, hashPassNuevo: hashPass || undefined } });
+    resultado = await _apiAdmin('editarUsuario', { datos: { id: editId, nombre, rol, activo, ligasPermitidas, equipo, puedeVerScouting, puedeVerVideo, hashPassNuevo: hashPass || undefined } });
   } else {
     // Crear nuevo usuario
     if (!pass) { toast('La contraseña es obligatoria para nuevos usuarios', true); return; }
-    resultado = await _apiAdmin('crearUsuario', { datos: { email, nombre, hashPass, rol, ligasPermitidas, equipo, puedeVerScouting } });
+    resultado = await _apiAdmin('crearUsuario', { datos: { email, nombre, hashPass, rol, ligasPermitidas, equipo, puedeVerScouting, puedeVerVideo } });
   }
 
   if (resultado && resultado.ok) {
@@ -17995,6 +18107,29 @@ function _vedBorrarCorte(corteId){
     renderCortesList();
   });
 }
+// ── Renombrar/editar la categoría y etiqueta de un corte ya creado ──
+function _vedAbrirEditarCorte(corteId){
+  const proyecto=_vedProyectoActual(); const corte=proyecto&&(proyecto.cortes||[]).find(c=>c.id===corteId);
+  if(!corte) return;
+  document.getElementById('ved-ec-corte-id').value=corteId;
+  document.getElementById('ved-ec-categoria').value=corte.categoria||'';
+  document.getElementById('ved-ec-etiqueta').value=corte.etiqueta||'';
+  document.getElementById('ved-modal-editar-corte').classList.add('open');
+}
+function cerrarEditarCorte(){
+  document.getElementById('ved-modal-editar-corte').classList.remove('open');
+}
+function _vedGuardarEdicionCorte(){
+  const corteId=document.getElementById('ved-ec-corte-id').value;
+  const proyecto=_vedProyectoActual(); const corte=proyecto&&(proyecto.cortes||[]).find(c=>c.id===corteId);
+  if(!corte) return;
+  corte.categoria=document.getElementById('ved-ec-categoria').value||'';
+  corte.etiqueta=(document.getElementById('ved-ec-etiqueta').value||'').trim();
+  saveVDB();
+  renderCortesList();
+  cerrarEditarCorte();
+  toast('✅ Corte actualizado');
+}
 // Sube/baja un corte una posición dentro de la "carpeta de proyecto" —
 // este orden (no el cronológico del vídeo) es el que se respeta al
 // exportar varios cortes juntos en un solo vídeo.
@@ -18054,7 +18189,8 @@ function renderCortesList(){
       <span class="ved-corte-etq">${eH(c.etiqueta||'')}</span>
       <div class="ved-corte-acciones">
         <button class="btn b-ghost b-sm" onclick="_vedReproducirCorte('${c.id}')">▶️ Ver</button>
-        <button class="btn b-lila b-sm" onclick="_vedAbrirDibujo('${c.id}')">✏️ Dibujar${(c.dibujos||[]).length?' ('+c.dibujos.length+')':''}</button>
+        <button class="btn b-ghost b-sm" onclick="_vedAbrirEditarCorte('${c.id}')" title="Cambiar nombre/etiqueta y categoría">✏️ Renombrar</button>
+        <button class="btn b-lila b-sm" onclick="_vedAbrirDibujo('${c.id}')">🎨 Dibujar${(c.dibujos||[]).length?' ('+c.dibujos.length+')':''}</button>
         <button class="btn b-azul b-sm" onclick="_vedExportarCorte('${c.id}')">⬇️ Descargar</button>
         <button class="btn b-rojo b-sm" onclick="_vedBorrarCorte('${c.id}')">🗑</button>
       </div>
@@ -18194,8 +18330,26 @@ function _vedDibujarCapa(canvas,dibujos,vw,vh){
   const ctx=canvas.getContext('2d');
   ctx.clearRect(0,0,canvas.width,canvas.height);
   const box=_vedLetterbox(canvas.width,canvas.height,vw,vh);
-  (dibujos||[]).forEach(d=>_vedDibujarForma(ctx,d,box));
+  // Cada forma se dibuja en su propio try/catch: así una forma suelta con
+  // datos raros (por ejemplo, guardada por una versión futura o corrupta)
+  // no puede tirar abajo el dibujado de TODAS las demás ni, peor aún, el
+  // bucle de grabación al exportar (ver _vedExportarCortes, que usa el
+  // mismo tipo de protección por forma).
+  (dibujos||[]).forEach(d=>{ try{ _vedDibujarForma(ctx,d,box); }catch(e){ console.warn('No se ha podido dibujar una forma, se omite:',e); } });
   return box;
+}
+// ¿Qué dibujos de un corte tocan mostrarse en el segundo tRel (relativo
+// al inicio del corte, no al vídeo completo)? Una forma sin "t"/"dur"
+// guardados (dibujada antes de que existiera este control, o con "👁️
+// Visible todo el corte" marcado) se considera visible SIEMPRE dentro del
+// corte — así los proyectos antiguos se siguen viendo exactamente igual
+// que antes sin tener que tocar nada.
+function _vedDibujosVisiblesEn(dibujos,tRel){
+  return (dibujos||[]).filter(d=>{
+    const t0=d.t||0;
+    const dur=(d.dur==null)?Infinity:d.dur;
+    return tRel>=t0 && tRel<=t0+dur;
+  });
 }
 // Redibuja la capa estática (dibujos ya guardados del corte que se esté
 // viendo/editando ahora mismo) — se llama al cargar metadatos, al
@@ -18213,7 +18367,12 @@ function _vedRedibujarOverlay(){
   _vedDibujarCapa(canvas,dibujos||[],video.videoWidth,video.videoHeight);
 }
 
-// ── PREVISUALIZAR UN CORTE (vídeo real + overlay estático encima) ──
+// ── PREVISUALIZAR UN CORTE (vídeo real + overlay sincronizado encima) ──
+// A diferencia del modo dibujo (donde se ven SIEMPRE todas las formas,
+// para poder encontrarlas y editarlas con comodidad), aquí sí se respeta
+// la ventana de tiempo de cada una (_vedDibujosVisiblesEn) — es la
+// previsualización de "esto es lo que vas a ver/exportar de verdad",
+// fotograma a fotograma, igual que en Metrica/OnceSport.
 let _vedRafPreview=null;
 function _vedReproducirCorte(corteId){
   const proyecto=_vedProyectoActual(); const corte=proyecto&&(proyecto.cortes||[]).find(c=>c.id===corteId);
@@ -18221,15 +18380,22 @@ function _vedReproducirCorte(corteId){
   _vedCorteEnfocadoId=corteId;
   const video=document.getElementById('ved-video');
   video.currentTime=corte.inicio;
-  _vedRedibujarOverlay();
+  _vedRedibujarOverlayEnTiempo(corte,0);
   video.play().catch(()=>{});
   if(_vedRafPreview) cancelAnimationFrame(_vedRafPreview);
   const comprobar=()=>{
     if(video.paused){ _vedRafPreview=null; return; }
     if(video.currentTime>=corte.fin){ video.pause(); _vedRafPreview=null; return; }
+    _vedRedibujarOverlayEnTiempo(corte,video.currentTime-corte.inicio);
     _vedRafPreview=requestAnimationFrame(comprobar);
   };
   _vedRafPreview=requestAnimationFrame(comprobar);
+}
+function _vedRedibujarOverlayEnTiempo(corte,tRel){
+  const canvas=document.getElementById('ved-canvas');
+  const video=document.getElementById('ved-video');
+  if(!canvas||!video) return;
+  _vedDibujarCapa(canvas,_vedDibujosVisiblesEn(corte.dibujos,tRel),video.videoWidth,video.videoHeight);
 }
 
 // ── MODO DIBUJO ────────────────────────────────────────────────────
@@ -18240,11 +18406,24 @@ function _vedAbrirDibujo(corteId){
   video.pause();
   video.currentTime=corte.inicio;
   _vedCorteEnfocadoId=corteId;
-  _vedDibActivo={corteId,herramienta:'flecha',color:'#f85149',trabajo:JSON.parse(JSON.stringify(corte.dibujos||[])),puntoInicial:null,puntosEnlace:[]};
+  const trabajo=JSON.parse(JSON.stringify(corte.dibujos||[]));
+  // Los dibujos guardados antes de añadir "Editar forma" no tienen id —
+  // se les asigna uno al vuelo la primera vez que se abren, así la
+  // selección/mover/borrar individual funciona también con dibujos viejos.
+  trabajo.forEach(d=>{ if(!d.id) d.id=_vedId('d'); });
+  // tiempoT0/tiempoDur: con qué ventana de tiempo se crea la PRÓXIMA forma
+  // que se dibuje — por defecto "todo el corte" (dur:null), igual que se
+  // comportaban todos los dibujos antes de añadir este control, para que
+  // nada cambie a menos que el usuario decida activar el modo "por
+  // momento" (ver _vedCambiarTiempoDibujo/_vedUsarMomentoActual).
+  _vedDibActivo={corteId,herramienta:'flecha',color:'#f85149',trabajo,puntoInicial:null,puntosEnlace:[],seleccionId:null,arrastreForma:null,tiempoT0:0,tiempoDur:null};
   document.getElementById('ved-toolbar').style.display='flex';
   document.getElementById('ved-btn-terminar-enlace').style.display='none';
   document.querySelectorAll('.ved-tool-btn').forEach(b=>b.classList.toggle('on',b.dataset.tool==='flecha'));
   document.querySelectorAll('.ved-color-sw').forEach(b=>b.classList.toggle('on',b.dataset.color==='#f85149'));
+  document.getElementById('ved-seleccion-forma').style.display='none';
+  document.getElementById('ved-tiempo-panel').style.display='flex';
+  _vedActualizarPanelTiempoDibujo(0,null);
   const canvas=document.getElementById('ved-canvas');
   canvas.classList.add('ved-canvas-activa');
   canvas.onpointerdown=_vedPointerDown;
@@ -18260,6 +18439,9 @@ function _vedElegirHerramienta(t){
   _vedDibActivo.puntosEnlace=[];
   document.getElementById('ved-btn-terminar-enlace').style.display='none';
   document.querySelectorAll('.ved-tool-btn').forEach(b=>b.classList.toggle('on',b.dataset.tool===t));
+  // Cambiar de herramienta deselecciona cualquier forma que se estuviera
+  // editando con "🖱️ Editar forma".
+  _vedSeleccionarForma(null);
   _vedRedibujarOverlayTrabajo();
 }
 function _vedElegirColor(c,el){
@@ -18278,13 +18460,36 @@ function _vedCoordNormalizada(ev){
   nx=Math.min(1,Math.max(0,nx)); ny=Math.min(1,Math.max(0,ny));
   return {nx,ny};
 }
+// Igual que _vedCoordNormalizada pero sin normalizar ni recortar — hace
+// falta en píxeles reales del canvas para el test de "¿qué forma hay bajo
+// el puntero?" (la tolerancia de acierto es más natural en píxeles de
+// pantalla que en coordenadas 0..1 del fotograma).
+function _vedCoordCanvas(ev){
+  const canvas=document.getElementById('ved-canvas');
+  const rect=canvas.getBoundingClientRect();
+  return {px:ev.clientX-rect.left, py:ev.clientY-rect.top};
+}
 function _vedPointerDown(ev){
   if(!_vedDibActivo) return;
+  if(_vedDibActivo.herramienta==='editar'){
+    const canvas=document.getElementById('ved-canvas');
+    const video=document.getElementById('ved-video');
+    const box=_vedLetterbox(canvas.width,canvas.height,video.videoWidth,video.videoHeight);
+    const {px,py}=_vedCoordCanvas(ev);
+    const forma=_vedBuscarFormaEnPunto(px,py,box);
+    _vedSeleccionarForma(forma);
+    if(forma){
+      const {nx,ny}=_vedCoordNormalizada(ev);
+      _vedDibActivo.arrastreForma={id:forma.id,ultimoNx:nx,ultimoNy:ny};
+    }
+    _vedRedibujarOverlayTrabajo();
+    return;
+  }
   const {nx,ny}=_vedCoordNormalizada(ev);
   if(_vedDibActivo.herramienta==='texto'){
     const texto=prompt('Texto a mostrar sobre el vídeo:');
     if(texto && texto.trim()){
-      _vedDibActivo.trabajo.push({tipo:'texto',x:nx,y:ny,texto:texto.trim(),color:_vedDibActivo.color});
+      _vedDibActivo.trabajo.push({id:_vedId('d'),tipo:'texto',x:nx,y:ny,texto:texto.trim(),color:_vedDibActivo.color,t:_vedDibActivo.tiempoT0||0,dur:_vedDibActivo.tiempoDur===undefined?null:_vedDibActivo.tiempoDur});
       _vedRedibujarOverlayTrabajo();
     }
     return;
@@ -18300,25 +18505,235 @@ function _vedPointerDown(ev){
   _vedDibActivo.puntoInicial={nx,ny};
 }
 function _vedPointerMove(ev){
-  if(!_vedDibActivo || !_vedDibActivo.puntoInicial) return;
+  if(!_vedDibActivo) return;
+  if(_vedDibActivo.herramienta==='editar'){
+    if(!_vedDibActivo.arrastreForma) return;
+    const {nx,ny}=_vedCoordNormalizada(ev);
+    const drag=_vedDibActivo.arrastreForma;
+    const forma=_vedDibActivo.trabajo.find(d=>d.id===drag.id);
+    if(forma) _vedTrasladarForma(forma,nx-drag.ultimoNx,ny-drag.ultimoNy);
+    drag.ultimoNx=nx; drag.ultimoNy=ny;
+    _vedRedibujarOverlayTrabajo();
+    return;
+  }
+  if(!_vedDibActivo.puntoInicial) return;
   const {nx,ny}=_vedCoordNormalizada(ev);
   const forma=_vedFormaDesdeArrastre(_vedDibActivo.puntoInicial,{nx,ny},_vedDibActivo.herramienta,_vedDibActivo.color);
   _vedRedibujarOverlayTrabajo(forma);
 }
 function _vedPointerUp(ev){
-  if(!_vedDibActivo || !_vedDibActivo.puntoInicial) return;
+  if(!_vedDibActivo) return;
+  if(_vedDibActivo.herramienta==='editar'){
+    _vedDibActivo.arrastreForma=null;
+    return;
+  }
+  if(!_vedDibActivo.puntoInicial) return;
   const {nx,ny}=_vedCoordNormalizada(ev);
   const forma=_vedFormaDesdeArrastre(_vedDibActivo.puntoInicial,{nx,ny},_vedDibActivo.herramienta,_vedDibActivo.color);
   _vedDibActivo.puntoInicial=null;
-  if(forma) _vedDibActivo.trabajo.push(forma);
+  if(forma){
+    forma.id=_vedId('d');
+    forma.t=_vedDibActivo.tiempoT0||0;
+    forma.dur=_vedDibActivo.tiempoDur===undefined?null:_vedDibActivo.tiempoDur;
+    _vedDibActivo.trabajo.push(forma);
+  }
   _vedRedibujarOverlayTrabajo();
 }
 function _vedTerminarEnlace(){
   if(!_vedDibActivo || !_vedDibActivo.puntosEnlace || _vedDibActivo.puntosEnlace.length<2) return;
-  _vedDibActivo.trabajo.push({tipo:'enlace',puntos:_vedDibActivo.puntosEnlace,color:_vedDibActivo.color});
+  _vedDibActivo.trabajo.push({id:_vedId('d'),tipo:'enlace',puntos:_vedDibActivo.puntosEnlace,color:_vedDibActivo.color,t:_vedDibActivo.tiempoT0||0,dur:_vedDibActivo.tiempoDur===undefined?null:_vedDibActivo.tiempoDur});
   _vedDibActivo.puntosEnlace=[];
   document.getElementById('ved-btn-terminar-enlace').style.display='none';
   _vedRedibujarOverlayTrabajo();
+}
+
+// ── EDITAR UNA FORMA YA DIBUJADA (color / mover / eliminar) ─────────
+// Puntos "clave" de cada forma — se usan tanto para calcular su caja
+// delimitadora (resaltado de selección) como, en _vedTrasladarForma, para
+// saber qué campos desplazar al arrastrarla.
+function _vedPuntosClaveForma(d){
+  if(d.tipo==='rect'||d.tipo==='zona') return [{x:d.x,y:d.y},{x:d.x+d.w,y:d.y+d.h}];
+  if(d.tipo==='circulo'||d.tipo==='foco') return [{x:d.cx-d.r,y:d.cy-d.r},{x:d.cx+d.r,y:d.cy+d.r}];
+  if(d.tipo==='triangulo') return [{x:d.x1,y:d.y1},{x:d.x2,y:d.y2},{x:d.x3,y:d.y3}];
+  if(d.tipo==='enlace') return d.puntos||[];
+  if(d.tipo==='texto') return [{x:d.x,y:d.y},{x:d.x+0.1,y:d.y+0.05}];
+  return [{x:d.x1,y:d.y1},{x:d.x2,y:d.y2}]; // linea/flecha/flechaCurva/trayectoria
+}
+// Desplaza TODOS los puntos de una forma por (dx,dy) en coordenadas
+// normalizadas — así "arrastrar para mover" funciona igual sea cual sea
+// el tipo de forma, sin tener que mutar cada campo a mano aquí fuera.
+function _vedTrasladarForma(d,dx,dy){
+  if(d.tipo==='rect'||d.tipo==='zona'){ d.x+=dx; d.y+=dy; return; }
+  if(d.tipo==='circulo'||d.tipo==='foco'){ d.cx+=dx; d.cy+=dy; return; }
+  if(d.tipo==='triangulo'){ d.x1+=dx;d.y1+=dy;d.x2+=dx;d.y2+=dy;d.x3+=dx;d.y3+=dy; return; }
+  if(d.tipo==='enlace'){ (d.puntos||[]).forEach(p=>{p.x+=dx;p.y+=dy;}); return; }
+  if(d.tipo==='texto'){ d.x+=dx; d.y+=dy; return; }
+  d.x1+=dx; d.y1+=dy; d.x2+=dx; d.y2+=dy; // linea/flecha/flechaCurva/trayectoria
+}
+// Distancia de un punto (px,py) a un segmento — para el test de acierto
+// sobre líneas/flechas/trayectorias/el contorno de un enlace.
+function _vedDistanciaPuntoSegmento(px,py,x1,y1,x2,y2){
+  const dx=x2-x1,dy=y2-y1; const len2=dx*dx+dy*dy;
+  let t=len2?((px-x1)*dx+(py-y1)*dy)/len2:0;
+  t=Math.max(0,Math.min(1,t));
+  return Math.hypot(px-(x1+t*dx),py-(y1+t*dy));
+}
+// ¿Hay una forma bajo el punto (px,py), en píxeles de canvas? Recorre el
+// array de trabajo de atrás hacia adelante (la última dibujada, encima)
+// para que un solape se resuelva a favor de la forma que se ve arriba.
+function _vedBuscarFormaEnPunto(px,py,box){
+  if(!_vedDibActivo) return null;
+  const X=n=>box.ox+n*box.dw, Y=n=>box.oy+n*box.dh;
+  const tol=14;
+  for(let i=_vedDibActivo.trabajo.length-1;i>=0;i--){
+    const d=_vedDibActivo.trabajo[i];
+    if(d.tipo==='linea'||d.tipo==='flecha'||d.tipo==='trayectoria'){
+      if(_vedDistanciaPuntoSegmento(px,py,X(d.x1),Y(d.y1),X(d.x2),Y(d.y2))<=tol) return d;
+    }else if(d.tipo==='flechaCurva'){
+      const x1=X(d.x1),y1=Y(d.y1),x2=X(d.x2),y2=Y(d.y2);
+      const mx=(x1+x2)/2,my=(y1+y2)/2,dx=x2-x1,dy=y2-y1,len=Math.hypot(dx,dy)||1;
+      const nx=-dy/len,ny=dx/len,curv=len*0.25,cx=mx+nx*curv,cy=my+ny*curv;
+      let px0=x1,py0=y1,tocada=false;
+      for(let k=1;k<=12;k++){
+        const t=k/12;
+        const qx=(1-t)*(1-t)*x1+2*(1-t)*t*cx+t*t*x2;
+        const qy=(1-t)*(1-t)*y1+2*(1-t)*t*cy+t*t*y2;
+        if(_vedDistanciaPuntoSegmento(px,py,px0,py0,qx,qy)<=tol){ tocada=true; break; }
+        px0=qx;py0=qy;
+      }
+      if(tocada) return d;
+    }else if(d.tipo==='rect'||d.tipo==='zona'){
+      const x=X(d.x),y=Y(d.y),w=d.w*box.dw,h=d.h*box.dh;
+      if(px>=x-tol&&px<=x+w+tol&&py>=y-tol&&py<=y+h+tol) return d;
+    }else if(d.tipo==='circulo'||d.tipo==='foco'){
+      if(Math.hypot(px-X(d.cx),py-Y(d.cy))<=Math.max(d.r*box.dw,0)+tol) return d;
+    }else if(d.tipo==='triangulo'){
+      const x1=X(d.x1),y1=Y(d.y1),x2=X(d.x2),y2=Y(d.y2),x3=X(d.x3),y3=Y(d.y3);
+      const signo=(ax,ay,bx,by,cx,cy)=>(ax-cx)*(by-cy)-(bx-cx)*(ay-cy);
+      const d1=signo(px,py,x1,y1,x2,y2),d2=signo(px,py,x2,y2,x3,y3),d3=signo(px,py,x3,y3,x1,y1);
+      const dentro=!((d1<0||d2<0||d3<0)&&(d1>0||d2>0||d3>0));
+      const cercaBorde=_vedDistanciaPuntoSegmento(px,py,x1,y1,x2,y2)<=tol
+        ||_vedDistanciaPuntoSegmento(px,py,x2,y2,x3,y3)<=tol
+        ||_vedDistanciaPuntoSegmento(px,py,x3,y3,x1,y1)<=tol;
+      if(dentro||cercaBorde) return d;
+    }else if(d.tipo==='enlace'){
+      const pts=(d.puntos||[]).map(p=>({x:X(p.x),y:Y(p.y)}));
+      const cerca=pts.some(p=>Math.hypot(px-p.x,py-p.y)<=tol+6)
+        || pts.some((p,k)=>k<pts.length-1 && _vedDistanciaPuntoSegmento(px,py,p.x,p.y,pts[k+1].x,pts[k+1].y)<=tol);
+      if(cerca) return d;
+    }else if(d.tipo==='texto'){
+      const tamFuente=Math.max(13,Math.round(box.dw*0.03));
+      const ancho=(d.texto||'').length*tamFuente*0.55;
+      const tx=X(d.x),ty=Y(d.y);
+      if(px>=tx-4-tol&&px<=tx+ancho+4+tol&&py>=ty-2-tol&&py<=ty+tamFuente+8+tol) return d;
+    }
+  }
+  return null;
+}
+// Marca (o quita) la forma seleccionada por "🖱️ Editar forma" y muestra/
+// oculta el panel con sus swatches de color + botón de eliminar.
+function _vedSeleccionarForma(forma){
+  if(!_vedDibActivo) return;
+  _vedDibActivo.seleccionId=forma?forma.id:null;
+  const panel=document.getElementById('ved-seleccion-forma');
+  if(!panel) return;
+  if(!forma){
+    panel.style.display='none';
+    // Sin nada seleccionado, el panel de tiempo vuelve a representar la
+    // ventana que tendrá la PRÓXIMA forma que se dibuje.
+    _vedActualizarPanelTiempoDibujo(_vedDibActivo.tiempoT0||0,_vedDibActivo.tiempoDur===undefined?null:_vedDibActivo.tiempoDur);
+    return;
+  }
+  panel.style.display='flex';
+  panel.querySelectorAll('.ved-color-sw-sel').forEach(b=>b.classList.toggle('on',b.dataset.color===forma.color));
+  // Al seleccionar una forma ya dibujada, el panel de tiempo pasa a
+  // mostrar/editar SU propia ventana (una forma vieja sin t/dur guardados
+  // se trata como "todo el corte", igual que se ve de verdad).
+  _vedActualizarPanelTiempoDibujo(forma.t||0,forma.dur===undefined?null:forma.dur);
+}
+// ── Control de "cuándo se ve" cada forma (aparece en un momento del
+// corte y dura unos segundos, en vez de verse durante todo el corte) ──
+function _vedCorteActivaDibujo(){
+  const proyecto=_vedProyectoActual();
+  return proyecto&&_vedDibActivo?(proyecto.cortes||[]).find(c=>c.id===_vedDibActivo.corteId):null;
+}
+function _vedActualizarPanelTiempoDibujo(t0,dur){
+  document.getElementById('ved-dib-todo-el-corte').checked=(dur==null);
+  document.getElementById('ved-dib-rango').style.display=(dur==null)?'none':'flex';
+  document.getElementById('ved-dib-t0').value=Math.round((t0||0)*10)/10;
+  document.getElementById('ved-dib-dur').value=(dur==null)?3:dur;
+  _vedActualizarInfoTiempoDibujo();
+}
+function _vedActualizarInfoTiempoDibujo(){
+  const info=document.getElementById('ved-dib-tiempo-info');
+  if(!info||!_vedDibActivo) return;
+  info.textContent=_vedDibActivo.seleccionId
+    ? 'Editando el tiempo de la forma seleccionada'
+    : 'Así se verá la PRÓXIMA forma que dibujes';
+}
+// Cambia la ventana de tiempo: si hay una forma seleccionada (🖱️ Editar
+// forma), la cambia a ELLA directamente; si no, solo guarda la ventana
+// que tendrán las formas que se dibujen a partir de ahora.
+function _vedCambiarTiempoDibujo(){
+  if(!_vedDibActivo) return;
+  const todoElCorte=document.getElementById('ved-dib-todo-el-corte').checked;
+  document.getElementById('ved-dib-rango').style.display=todoElCorte?'none':'flex';
+  const t0=Math.max(0,parseFloat(document.getElementById('ved-dib-t0').value)||0);
+  const dur=todoElCorte?null:Math.max(0.5,parseFloat(document.getElementById('ved-dib-dur').value)||3);
+  if(_vedDibActivo.seleccionId){
+    const forma=_vedDibActivo.trabajo.find(d=>d.id===_vedDibActivo.seleccionId);
+    if(forma){ forma.t=t0; forma.dur=dur; }
+  }else{
+    _vedDibActivo.tiempoT0=t0;
+    _vedDibActivo.tiempoDur=dur;
+  }
+  _vedActualizarInfoTiempoDibujo();
+}
+// Toma el segundo exacto en el que está AHORA el reproductor de arriba
+// (relativo al inicio del corte) y lo usa como "aparece en" — como
+// marcar inicio/fin de un corte, pero para el instante de una forma.
+function _vedUsarMomentoActual(){
+  if(!_vedDibActivo) return;
+  const video=document.getElementById('ved-video');
+  const corte=_vedCorteActivaDibujo();
+  const t0=Math.max(0,video.currentTime-(corte?corte.inicio:0));
+  document.getElementById('ved-dib-t0').value=Math.round(t0*10)/10;
+  document.getElementById('ved-dib-todo-el-corte').checked=false;
+  document.getElementById('ved-dib-rango').style.display='flex';
+  _vedCambiarTiempoDibujo();
+}
+function _vedCambiarColorSeleccion(c,el){
+  if(!_vedDibActivo || !_vedDibActivo.seleccionId) return;
+  const forma=_vedDibActivo.trabajo.find(d=>d.id===_vedDibActivo.seleccionId);
+  if(!forma) return;
+  forma.color=c;
+  document.querySelectorAll('#ved-seleccion-forma .ved-color-sw-sel').forEach(b=>b.classList.remove('on'));
+  if(el) el.classList.add('on');
+  _vedRedibujarOverlayTrabajo();
+}
+function _vedEliminarFormaSeleccionada(){
+  if(!_vedDibActivo || !_vedDibActivo.seleccionId) return;
+  _vedDibActivo.trabajo=_vedDibActivo.trabajo.filter(d=>d.id!==_vedDibActivo.seleccionId);
+  _vedSeleccionarForma(null);
+  _vedRedibujarOverlayTrabajo();
+}
+function _vedDeseleccionarForma(){
+  _vedSeleccionarForma(null);
+  _vedRedibujarOverlayTrabajo();
+}
+// Dibuja un rectángulo discontinuo alrededor de la forma seleccionada,
+// para que se vea claramente cuál es antes de arrastrarla/cambiarle el
+// color/borrarla.
+function _vedDibujarResaltado(ctx,d,box){
+  const pts=_vedPuntosClaveForma(d).map(p=>({x:box.ox+p.x*box.dw,y:box.oy+p.y*box.dh}));
+  if(!pts.length) return;
+  const pad=14;
+  const minX=Math.min(...pts.map(p=>p.x))-pad, maxX=Math.max(...pts.map(p=>p.x))+pad;
+  const minY=Math.min(...pts.map(p=>p.y))-pad, maxY=Math.max(...pts.map(p=>p.y))+pad;
+  ctx.save();
+  ctx.strokeStyle='#ffd60a'; ctx.lineWidth=2; ctx.setLineDash([6,4]);
+  ctx.strokeRect(minX,minY,maxX-minX,maxY-minY);
+  ctx.restore();
 }
 function _vedFormaDesdeArrastre(inicio,fin,herramienta,color){
   if(herramienta==='linea'){
@@ -18365,7 +18780,11 @@ function _vedRedibujarOverlayTrabajo(formaEnCurso){
   const video=document.getElementById('ved-video');
   if(!canvas||!video||!_vedDibActivo) return;
   const lista=formaEnCurso?[..._vedDibActivo.trabajo,formaEnCurso]:_vedDibActivo.trabajo;
-  _vedDibujarCapa(canvas,lista,video.videoWidth,video.videoHeight);
+  const box=_vedDibujarCapa(canvas,lista,video.videoWidth,video.videoHeight);
+  if(_vedDibActivo.seleccionId){
+    const forma=_vedDibActivo.trabajo.find(d=>d.id===_vedDibActivo.seleccionId);
+    if(forma) _vedDibujarResaltado(canvas.getContext('2d'),forma,box);
+  }
 }
 function _vedDeshacerDibujo(){
   if(!_vedDibActivo) return;
@@ -18387,6 +18806,7 @@ function _vedBorrarTodoDibujo(){
     _vedDibActivo.trabajo=[];
     _vedDibActivo.puntosEnlace=[];
     document.getElementById('ved-btn-terminar-enlace').style.display='none';
+    _vedSeleccionarForma(null);
     _vedRedibujarOverlayTrabajo();
   });
 }
@@ -18394,6 +18814,8 @@ function _vedSalirModoDibujo(){
   _vedDibActivo=null;
   document.getElementById('ved-toolbar').style.display='none';
   document.getElementById('ved-btn-terminar-enlace').style.display='none';
+  document.getElementById('ved-seleccion-forma').style.display='none';
+  document.getElementById('ved-tiempo-panel').style.display='none';
   const canvas=document.getElementById('ved-canvas');
   canvas.classList.remove('ved-canvas-activa');
   canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=null;
@@ -18467,10 +18889,14 @@ async function _vedExportarCortes(cortesOrdenados){
     const chunks=[];
     rec.ondataavailable=e=>{ if(e.data&&e.data.size) chunks.push(e.data); };
 
-    let rafId=null, dibujosActuales=[];
+    let rafId=null, dibujosActuales=[], corteInicioActual=0;
     function pintarFrame(){
       ctx.drawImage(vid,0,0,vw,vh);
-      dibujosActuales.forEach(d=>_vedDibujarForma(ctx,d,box));
+      const tRel=vid.currentTime-corteInicioActual;
+      _vedDibujosVisiblesEn(dibujosActuales,tRel).forEach(d=>{
+        try{ _vedDibujarForma(ctx,d,box); }
+        catch(e){ console.warn('Error dibujando una forma durante la exportación, se omite:',e); }
+      });
       rafId=requestAnimationFrame(pintarFrame);
     }
     // Si ya está (más o menos) en ese instante, no espera el evento
@@ -18500,6 +18926,7 @@ async function _vedExportarCortes(cortesOrdenados){
     pintarFrame();
     for(const corte of cortesOrdenados){
       dibujosActuales=corte.dibujos||[];
+      corteInicioActual=corte.inicio;
       await irA(corte.inicio);
       await reproducirHasta(corte.fin);
     }
