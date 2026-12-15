@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title id="page-title">Scoutdrive</title>
-<meta name="app-version" content="2026-12-14-4">
+<meta name="app-version" content="2026-12-15-1">
 
 <!-- ── AUTO-ACTUALIZACIÓN — comprueba si hay una versión más reciente
      publicada (al abrir la app y cada vez que se vuelve a ella tras
@@ -1401,6 +1401,8 @@ body.solo-lectura .ed-panel-form {
 .ved-color-sw{width:22px;height:22px;border-radius:50%;cursor:pointer;border:2px solid transparent;flex-shrink:0;}
 .ved-color-sw.on{border-color:var(--blanco);transform:scale(1.15);}
 .ved-toolbar-sep{width:1px;align-self:stretch;background:var(--border);}
+.ved-resultado-btn.on{background:var(--azul-dk);border-color:var(--azul-dk);color:#fff;}
+.ved-carpeta-hdr:hover{background:rgba(255,255,255,.08) !important;}
 
 </style>
 </head>
@@ -2257,7 +2259,9 @@ body.solo-lectura .ed-panel-form {
     </div>
 
     <div class="ved-player-controles">
+      <button class="btn b-ghost b-sm" onclick="_vedSaltar(-5)" title="Retroceder 5 segundos">⏪ 5s</button>
       <button class="btn b-azul b-sm" id="ved-btn-playpause" onclick="_vedTogglePlay()">▶️</button>
+      <button class="btn b-ghost b-sm" onclick="_vedSaltar(5)" title="Avanzar 5 segundos">5s ⏩</button>
       <span class="ved-tiempo" id="ved-tiempo">00:00 / 00:00</span>
       <input type="range" id="ved-seek" min="0" max="1000" value="0" step="1" style="flex:1;min-width:100px" oninput="_vedSeekManual(this.value)">
       <div class="ved-marcas">
@@ -2266,23 +2270,50 @@ body.solo-lectura .ed-panel-form {
         <button class="btn b-ghost b-sm" onclick="_vedMarcarFin()">⏱ Marcar fin</button>
         <span class="ved-marca-val" id="ved-marca-fin">—</span>
       </div>
+      <button class="btn b-ghost b-sm" onclick="_vedCapturarFotograma()" title="Descarga una imagen (PNG) del fotograma actual con los dibujos que se vean en este instante">📸 Capturar fotograma</button>
     </div>
 
     <div class="ved-form-corte">
       <div class="ved-form-row">
         <select id="ved-corte-categoria">
           <option value="">(sin categoría)</option>
-          <option>Ataque organizado</option>
-          <option>Transición ofensiva</option>
-          <option>Repliegue defensivo</option>
-          <option>Transición defensiva</option>
-          <option>Saque de banda</option>
-          <option>Córner</option>
-          <option>Falta</option>
-          <option>Saque de puerta</option>
-          <option>Otra</option>
+          <optgroup label="🟢 Fase ofensiva (en posesión)">
+            <option>Ataque organizado</option>
+            <option>Salida de balón</option>
+            <option>Posesión / circulación</option>
+          </optgroup>
+          <optgroup label="🟠 Transición ofensiva (tras robo)">
+            <option>Transición ofensiva</option>
+            <option>Contraataque</option>
+          </optgroup>
+          <optgroup label="🔴 Fase defensiva (sin posesión)">
+            <option>Repliegue defensivo</option>
+            <option>Defensa organizada</option>
+            <option>Presión alta</option>
+          </optgroup>
+          <optgroup label="🟣 Transición defensiva (tras pérdida)">
+            <option>Transición defensiva</option>
+            <option>Contrapressing</option>
+          </optgroup>
+          <optgroup label="🔵 Balón parado">
+            <option>Saque de banda</option>
+            <option>Córner</option>
+            <option>Falta</option>
+            <option>Saque de puerta</option>
+            <option>Penalti</option>
+          </optgroup>
+          <optgroup label="⚪ Otros">
+            <option>Otra</option>
+          </optgroup>
         </select>
         <input type="text" id="ved-corte-etiqueta" placeholder="Etiqueta libre (opcional) — ej. 'Transición min 23'">
+      </div>
+      <div class="ved-form-row" id="ved-resultado-crear" style="gap:6px;align-items:center;flex-wrap:wrap">
+        <span style="font-size:11px;color:var(--gris)">Resultado (opcional):</span>
+        <button type="button" class="btn b-ghost b-sm ved-resultado-btn" data-val="exito" onclick="_vedElegirResultado('ved-resultado-crear','ved-corte-resultado','exito',this)">✅ Éxito</button>
+        <button type="button" class="btn b-ghost b-sm ved-resultado-btn" data-val="fallo" onclick="_vedElegirResultado('ved-resultado-crear','ved-corte-resultado','fallo',this)">❌ Fallo</button>
+        <button type="button" class="btn b-ghost b-sm ved-resultado-btn" data-val="neutro" onclick="_vedElegirResultado('ved-resultado-crear','ved-corte-resultado','neutro',this)">➖ Neutro</button>
+        <input type="hidden" id="ved-corte-resultado" value="">
       </div>
       <div style="display:flex;justify-content:flex-end">
         <button class="btn b-verde" onclick="_vedCrearCorte()">✂️ Crear corte con las marcas de inicio/fin</button>
@@ -2290,8 +2321,8 @@ body.solo-lectura .ed-panel-form {
     </div>
 
     <div>
-      <div class="inicio-card-tit" style="font-size:13px;margin-bottom:2px">🎞️ Cortes de este vídeo — tu carpeta de proyecto</div>
-      <p style="font-size:9.5px;color:var(--gris);margin-bottom:8px">Ordénalos con ▲▼ como quieras que queden en el vídeo final — el orden de esta lista es el que se usa al descargar varios juntos.</p>
+      <div class="inicio-card-tit" style="font-size:13px;margin-bottom:2px">🎞️ Cortes de este vídeo — organizados por fase del juego</div>
+      <p style="font-size:9.5px;color:var(--gris);margin-bottom:8px">Cada corte se archiva solo en la carpeta de su fase, según la categoría que le pongas. Toca el título de una carpeta para plegarla/desplegarla. Dentro de cada carpeta, ordénalos con ▲▼ como quieras que queden en el vídeo final — ese orden es el que se usa al descargar varios juntos.</p>
       <div class="ved-cortes-list" id="ved-cortes-list"></div>
       <div class="ved-seleccion-bar" id="ved-seleccion-bar" style="display:none">
         <span id="ved-seleccion-cuenta" style="font-size:11px;color:var(--gris)"></span>
@@ -2316,6 +2347,8 @@ body.solo-lectura .ed-panel-form {
       <button class="ved-tool-btn" data-tool="triangulo" onclick="_vedElegirHerramienta('triangulo')">△ Triángulo</button>
       <button class="ved-tool-btn" data-tool="enlace" onclick="_vedElegirHerramienta('enlace')">⛓️ Enlazar jugadores</button>
       <button class="ved-tool-btn" data-tool="texto" onclick="_vedElegirHerramienta('texto')">🔤 Texto</button>
+      <button class="ved-tool-btn" data-tool="regla" onclick="_vedElegirHerramienta('regla')" title="Mide una distancia aproximada sobre el campo — calíbrala la primera vez con una medida real conocida">📏 Regla</button>
+      <button class="ved-tool-btn" data-tool="jugador" onclick="_vedElegirHerramienta('jugador')" title="Coloca un marcador con el dorsal de un jugador">🔢 Jugador</button>
       <div class="ved-toolbar-sep"></div>
       <button class="ved-tool-btn" data-tool="editar" onclick="_vedElegirHerramienta('editar')" title="Toca una forma ya dibujada para cambiarle el color, moverla o borrarla">🖱️ Editar forma</button>
       <button class="btn b-azul b-sm" id="ved-btn-terminar-enlace" style="display:none" onclick="_vedTerminarEnlace()">✓ Terminar enlace</button>
@@ -2329,6 +2362,7 @@ body.solo-lectura .ed-panel-form {
       <button class="btn b-ghost b-sm" onclick="_vedDeshacerDibujo()">↩️ Deshacer</button>
       <button class="btn b-ghost b-sm" onclick="_vedBorrarTodoDibujo()">🗑️ Borrar todo</button>
       <div style="margin-left:auto;display:flex;gap:6px">
+        <button class="btn b-ghost b-sm" onclick="_vedCapturarFotograma()" title="Descarga una imagen (PNG) del fotograma actual con el dibujo">📸 Capturar</button>
         <button class="btn b-ghost b-sm" onclick="_vedCancelarDibujo()">✕ Cancelar</button>
         <button class="btn b-verde b-sm" onclick="_vedGuardarDibujo()">💾 Guardar dibujos</button>
       </div>
@@ -2405,20 +2439,55 @@ body.solo-lectura .ed-panel-form {
         <label>Categoría</label>
         <select id="ved-ec-categoria">
           <option value="">(sin categoría)</option>
-          <option>Ataque organizado</option>
-          <option>Transición ofensiva</option>
-          <option>Repliegue defensivo</option>
-          <option>Transición defensiva</option>
-          <option>Saque de banda</option>
-          <option>Córner</option>
-          <option>Falta</option>
-          <option>Saque de puerta</option>
-          <option>Otra</option>
+          <optgroup label="🟢 Fase ofensiva (en posesión)">
+            <option>Ataque organizado</option>
+            <option>Salida de balón</option>
+            <option>Posesión / circulación</option>
+          </optgroup>
+          <optgroup label="🟠 Transición ofensiva (tras robo)">
+            <option>Transición ofensiva</option>
+            <option>Contraataque</option>
+          </optgroup>
+          <optgroup label="🔴 Fase defensiva (sin posesión)">
+            <option>Repliegue defensivo</option>
+            <option>Defensa organizada</option>
+            <option>Presión alta</option>
+          </optgroup>
+          <optgroup label="🟣 Transición defensiva (tras pérdida)">
+            <option>Transición defensiva</option>
+            <option>Contrapressing</option>
+          </optgroup>
+          <optgroup label="🔵 Balón parado">
+            <option>Saque de banda</option>
+            <option>Córner</option>
+            <option>Falta</option>
+            <option>Saque de puerta</option>
+            <option>Penalti</option>
+          </optgroup>
+          <optgroup label="⚪ Otros">
+            <option>Otra</option>
+          </optgroup>
         </select>
       </div>
       <div class="apf">
         <label>Etiqueta / texto — para saber de un vistazo qué acción es</label>
         <input type="text" id="ved-ec-etiqueta" placeholder="Ej. 'Córner min 23' o 'Pérdida en salida de balón'">
+      </div>
+      <div class="apf" id="ved-resultado-editar" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+        <label style="width:100%">Resultado (opcional)</label>
+        <button type="button" class="btn b-ghost b-sm ved-resultado-btn" data-val="exito" onclick="_vedElegirResultado('ved-resultado-editar','ved-ec-resultado','exito',this)">✅ Éxito</button>
+        <button type="button" class="btn b-ghost b-sm ved-resultado-btn" data-val="fallo" onclick="_vedElegirResultado('ved-resultado-editar','ved-ec-resultado','fallo',this)">❌ Fallo</button>
+        <button type="button" class="btn b-ghost b-sm ved-resultado-btn" data-val="neutro" onclick="_vedElegirResultado('ved-resultado-editar','ved-ec-resultado','neutro',this)">➖ Neutro</button>
+        <input type="hidden" id="ved-ec-resultado" value="">
+      </div>
+      <div class="apf" style="margin-top:4px">
+        <label>Ajustar inicio/fin (segundos exactos del vídeo)</label>
+        <div style="display:flex;gap:8px;align-items:center">
+          <input type="number" id="ved-ec-inicio" min="0" step="0.1" style="width:90px">
+          <span style="color:var(--gris);font-size:11px">a</span>
+          <input type="number" id="ved-ec-fin" min="0" step="0.1" style="width:90px">
+          <span style="color:var(--gris);font-size:9.5px">segundos</span>
+        </div>
       </div>
       <input type="hidden" id="ved-ec-corte-id">
     </div>
@@ -17913,6 +17982,31 @@ function _vedFormatoTiempo(seg){
 }
 function _vedId(prefijo){ return prefijo+'_'+Date.now()+'_'+Math.random().toString(36).slice(2,8); }
 
+// ── FASES DEL JUEGO — taxonomía para organizar los cortes en carpetas ──
+// Cada corte guarda su categoría como texto plano en corte.categoria,
+// exactamente igual que antes (compatibilidad total con proyectos viejos:
+// las 9 categorías originales siguen existiendo, palabra por palabra,
+// solo que ahora agrupadas). _vedGrupoDeCategoria() es la única función
+// que sabe a qué carpeta pertenece cada categoría — si algún día se añade
+// o renombra una categoría, basta con tocar esta lista.
+const _VED_FASES_JUEGO=[
+  {grupo:'Fase ofensiva',icono:'🟢',color:'#3fb950',categorias:['Ataque organizado','Salida de balón','Posesión / circulación']},
+  {grupo:'Transición ofensiva',icono:'🟠',color:'#e3b341',categorias:['Transición ofensiva','Contraataque']},
+  {grupo:'Fase defensiva',icono:'🔴',color:'#f85149',categorias:['Repliegue defensivo','Defensa organizada','Presión alta']},
+  {grupo:'Transición defensiva',icono:'🟣',color:'#a371f7',categorias:['Transición defensiva','Contrapressing']},
+  {grupo:'Balón parado',icono:'🔵',color:'#39d3f0',categorias:['Saque de banda','Córner','Falta','Saque de puerta','Penalti']},
+  {grupo:'Otros',icono:'⚪',color:'#8b949e',categorias:['Otra']},
+];
+function _vedGrupoDeCategoria(categoria){
+  if(categoria){
+    const encontrado=_VED_FASES_JUEGO.find(g=>g.categorias.includes(categoria));
+    if(encontrado) return encontrado;
+  }
+  // Sin categoría, o una categoría personalizada/antigua que ya no esté en
+  // la lista — va a "Otros" para no perderse ni romper nada.
+  return _VED_FASES_JUEGO[_VED_FASES_JUEGO.length-1];
+}
+
 // ── LISTADO DE PROYECTOS ──────────────────────────────────────────
 function renderVDB(){
   document.getElementById('ved-stat-proyectos').textContent=vDB.length;
@@ -18068,6 +18162,47 @@ function _vedSeekManual(val){
   const dur=video.duration||_vedProyectoActual()?.duracion||0;
   if(dur>0) video.currentTime=(val/1000)*dur;
 }
+// Retroceder/avanzar el vídeo unos segundos de un toque — pensado para
+// trabajar más rápido al marcar inicio/fin y al dibujar, sin tener que
+// arrastrar la barra de tiempo con precisión.
+function _vedSaltar(segundos){
+  const video=document.getElementById('ved-video'); if(!video) return;
+  const dur=video.duration||_vedProyectoActual()?.duracion||Infinity;
+  video.currentTime=Math.min(Math.max(0,(video.currentTime||0)+segundos),dur||Infinity);
+}
+// Descarga una imagen PNG del fotograma actual del vídeo, con los dibujos
+// que toque ver en este instante ya incrustados — el "freeze frame" al
+// estilo TacticLip, pero como foto suelta en vez de tener que exportar
+// todo el clip en vídeo.
+function _vedCapturarFotograma(){
+  const video=document.getElementById('ved-video');
+  if(!video||!video.videoWidth){ toast('No hay vídeo cargado',true); return; }
+  const canvas=document.createElement('canvas');
+  canvas.width=video.videoWidth; canvas.height=video.videoHeight;
+  const ctx=canvas.getContext('2d');
+  ctx.drawImage(video,0,0,canvas.width,canvas.height);
+  const box={dw:canvas.width,dh:canvas.height,ox:0,oy:0};
+  let dibujos=[];
+  if(_vedDibActivo){
+    // En modo dibujo: exactamente lo que se ve mientras se dibuja (todas
+    // las formas del trabajo en curso, sin filtrar por tiempo).
+    dibujos=_vedDibActivo.trabajo||[];
+  }else{
+    // Fuera de modo dibujo (p.ej. viendo un corte con "▶️ Ver"): las del
+    // corte que se esté viendo, filtradas por el momento actual si tienen
+    // ventana de tiempo asignada.
+    const proyecto=_vedProyectoActual();
+    const corte=proyecto&&_vedCorteEnfocadoId&&(proyecto.cortes||[]).find(c=>c.id===_vedCorteEnfocadoId);
+    if(corte) dibujos=_vedDibujosVisiblesEn(corte.dibujos,video.currentTime-corte.inicio);
+  }
+  dibujos.forEach(d=>{ try{ _vedDibujarForma(ctx,d,box); }catch(e){ console.warn('No se ha podido incluir una forma en la captura:',e); } });
+  canvas.toBlob(blob=>{
+    if(!blob){ toast('No se ha podido generar la imagen',true); return; }
+    const nombreBase=(_vedProyectoActual()?.nombre||'fotograma').replace(/[^\w\-]+/g,'_');
+    _vedDescargarBlob(blob,nombreBase+'_frame_'+Math.round(video.currentTime)+'s.png');
+    toast('📸 Fotograma exportado');
+  },'image/png');
+}
 function _vedMarcarInicio(){
   const video=document.getElementById('ved-video');
   _vedMarcaInicio=video.currentTime;
@@ -18085,19 +18220,33 @@ function _vedCrearCorte(){
   if(fin-inicio<0.3){ toast('El corte es demasiado corto',true); return; }
   const categoria=document.getElementById('ved-corte-categoria').value||'';
   const etiqueta=(document.getElementById('ved-corte-etiqueta').value||'').trim();
+  const resultado=document.getElementById('ved-corte-resultado').value||'';
   if(!proyecto.cortes) proyecto.cortes=[];
   // Se añade siempre al FINAL de la lista — el orden de la lista (que el
-  // usuario puede reordenar a mano con ▲▼, ver renderCortesList) es el que
-  // manda al exportar varios cortes juntos, no el orden cronológico del
-  // vídeo original.
-  proyecto.cortes.push({id:_vedId('corte'),inicio,fin,categoria,etiqueta,dibujos:[]});
+  // usuario puede reordenar a mano con ▲▼ dentro de cada carpeta de fase,
+  // ver renderCortesList) es el que manda al exportar varios cortes
+  // juntos, no el orden cronológico del vídeo original.
+  proyecto.cortes.push({id:_vedId('corte'),inicio,fin,categoria,etiqueta,resultado,dibujos:[]});
   saveVDB();
   _vedMarcaInicio=null; _vedMarcaFin=null;
   document.getElementById('ved-marca-inicio').textContent='—';
   document.getElementById('ved-marca-fin').textContent='—';
   document.getElementById('ved-corte-etiqueta').value='';
+  _vedElegirResultado('ved-resultado-crear','ved-corte-resultado','',null);
   renderCortesList();
   toast('✅ Corte creado');
+}
+// Pone/quita el resultado (éxito/fallo/neutro) de un grupo de botones de
+// toggle — se usa tanto al crear un corte como al renombrarlo. Tocar el
+// mismo botón dos veces lo deja sin resultado (es opcional). Llamar con
+// btn=null limpia visualmente el grupo sin tocar ningún botón concreto —
+// se usa al resetear el formulario tras crear un corte.
+function _vedElegirResultado(contenedorId,hiddenId,valor,btn){
+  const hidden=document.getElementById(hiddenId);
+  if(!hidden) return;
+  const yaEstaba=btn && hidden.value===valor;
+  hidden.value=(btn && !yaEstaba)?valor:'';
+  document.querySelectorAll('#'+contenedorId+' .ved-resultado-btn').forEach(b=>b.classList.toggle('on',!!btn&&!yaEstaba&&b===btn));
 }
 function _vedBorrarCorte(corteId){
   const proyecto=_vedProyectoActual(); if(!proyecto) return;
@@ -18114,6 +18263,13 @@ function _vedAbrirEditarCorte(corteId){
   document.getElementById('ved-ec-corte-id').value=corteId;
   document.getElementById('ved-ec-categoria').value=corte.categoria||'';
   document.getElementById('ved-ec-etiqueta').value=corte.etiqueta||'';
+  document.getElementById('ved-ec-inicio').value=(corte.inicio||0).toFixed(1);
+  document.getElementById('ved-ec-fin').value=(corte.fin||0).toFixed(1);
+  _vedElegirResultado('ved-resultado-editar','ved-ec-resultado','',null);
+  if(corte.resultado){
+    const btn=document.querySelector('#ved-resultado-editar .ved-resultado-btn[data-val="'+corte.resultado+'"]');
+    _vedElegirResultado('ved-resultado-editar','ved-ec-resultado',corte.resultado,btn);
+  }
   document.getElementById('ved-modal-editar-corte').classList.add('open');
 }
 function cerrarEditarCorte(){
@@ -18123,22 +18279,35 @@ function _vedGuardarEdicionCorte(){
   const corteId=document.getElementById('ved-ec-corte-id').value;
   const proyecto=_vedProyectoActual(); const corte=proyecto&&(proyecto.cortes||[]).find(c=>c.id===corteId);
   if(!corte) return;
+  const nuevoInicio=parseFloat(document.getElementById('ved-ec-inicio').value);
+  const nuevoFin=parseFloat(document.getElementById('ved-ec-fin').value);
+  if(!isNaN(nuevoInicio) && !isNaN(nuevoFin)){
+    if(nuevoFin-nuevoInicio<0.3){ toast('El corte es demasiado corto (mínimo 0.3s)',true); return; }
+    corte.inicio=Math.max(0,nuevoInicio);
+    corte.fin=nuevoFin;
+  }
   corte.categoria=document.getElementById('ved-ec-categoria').value||'';
   corte.etiqueta=(document.getElementById('ved-ec-etiqueta').value||'').trim();
+  corte.resultado=document.getElementById('ved-ec-resultado').value||'';
   saveVDB();
   renderCortesList();
   cerrarEditarCorte();
   toast('✅ Corte actualizado');
 }
-// Sube/baja un corte una posición dentro de la "carpeta de proyecto" —
-// este orden (no el cronológico del vídeo) es el que se respeta al
+// Sube/baja un corte una posición DENTRO DE SU PROPIA CARPETA DE FASE —
+// salta por encima de los cortes de otras carpetas que haya de por medio
+// en el array plano (ver _VED_FASES_JUEGO/_vedGrupoDeCategoria). El orden
+// resultante (no el cronológico del vídeo) es el que se respeta al
 // exportar varios cortes juntos en un solo vídeo.
 function _vedMoverCorte(corteId,direccion){
   const proyecto=_vedProyectoActual(); if(!proyecto) return;
   const arr=proyecto.cortes||[];
   const i=arr.findIndex(c=>c.id===corteId);
-  const j=i+direccion;
-  if(i<0||j<0||j>=arr.length) return;
+  if(i<0) return;
+  const miGrupo=_vedGrupoDeCategoria(arr[i].categoria).grupo;
+  let j=i+direccion;
+  while(j>=0 && j<arr.length && _vedGrupoDeCategoria(arr[j].categoria).grupo!==miGrupo) j+=direccion;
+  if(j<0||j>=arr.length) return;
   [arr[i],arr[j]]=[arr[j],arr[i]];
   saveVDB();
   renderCortesList();
@@ -18162,6 +18331,20 @@ function _vedActualizarBarraSeleccion(){
   const cuenta=document.getElementById('ved-seleccion-cuenta');
   if(cuenta) cuenta.textContent=n+' corte'+(n===1?'':'s')+' seleccionado'+(n===1?'':'s');
 }
+function _vedToggleCarpeta(grupo){
+  const proyecto=_vedProyectoActual(); if(!proyecto) return;
+  if(!proyecto.carpetasColapsadas) proyecto.carpetasColapsadas=[];
+  const i=proyecto.carpetasColapsadas.indexOf(grupo);
+  if(i>=0) proyecto.carpetasColapsadas.splice(i,1); else proyecto.carpetasColapsadas.push(grupo);
+  saveVDB();
+  renderCortesList();
+}
+function _vedBadgeResultado(resultado){
+  if(resultado==='exito') return '<span title="Éxito">✅</span>';
+  if(resultado==='fallo') return '<span title="Fallo">❌</span>';
+  if(resultado==='neutro') return '<span title="Neutro">➖</span>';
+  return '';
+}
 function renderCortesList(){
   const proyecto=_vedProyectoActual();
   const wrap=document.getElementById('ved-cortes-list'); if(!wrap) return;
@@ -18174,27 +18357,48 @@ function renderCortesList(){
     _vedActualizarBarraSeleccion();
     return;
   }
-  // OJO: a propósito NO se ordena por "inicio" — el orden del array ES el
-  // orden de la carpeta de proyecto, el que el usuario decide con ▲▼, y el
-  // que se respeta al descargar varios cortes juntos en un solo vídeo.
-  wrap.innerHTML=cortes.map((c,i)=>`
-    <div class="ved-corte-row">
-      <input type="checkbox" class="ved-corte-check" ${_vedSeleccionados.has(c.id)?'checked':''} onchange="_vedToggleSeleccion('${c.id}',this.checked)" title="Seleccionar para descargar">
-      <div class="ved-corte-orden">
-        <button ${i===0?'disabled':''} onclick="_vedMoverCorte('${c.id}',-1)" title="Subir">▲</button>
-        <button ${i===cortes.length-1?'disabled':''} onclick="_vedMoverCorte('${c.id}',1)" title="Bajar">▼</button>
+  // Se agrupan los cortes en "carpetas" según la fase del juego de su
+  // categoría (ver _VED_FASES_JUEGO), conservando DENTRO de cada carpeta
+  // el orden relativo que ya tenían en el array plano — ese orden interno
+  // es el que se reordena con ▲▼ y el que manda al exportar varios cortes
+  // juntos. A propósito no se ordena por "inicio": es el orden editorial
+  // que decide el usuario, no el cronológico del vídeo.
+  const colapsadas=new Set(proyecto.carpetasColapsadas||[]);
+  const porGrupo=new Map();
+  cortes.forEach(c=>{
+    const g=_vedGrupoDeCategoria(c.categoria).grupo;
+    if(!porGrupo.has(g)) porGrupo.set(g,[]);
+    porGrupo.get(g).push(c);
+  });
+  wrap.innerHTML=_VED_FASES_JUEGO.filter(g=>porGrupo.has(g.grupo)).map(g=>{
+    const lista=porGrupo.get(g.grupo);
+    const colapsada=colapsadas.has(g.grupo);
+    const filas=colapsada?'':lista.map((c,i)=>`
+      <div class="ved-corte-row">
+        <input type="checkbox" class="ved-corte-check" ${_vedSeleccionados.has(c.id)?'checked':''} onchange="_vedToggleSeleccion('${c.id}',this.checked)" title="Seleccionar para descargar">
+        <div class="ved-corte-orden">
+          <button ${i===0?'disabled':''} onclick="_vedMoverCorte('${c.id}',-1)" title="Subir dentro de esta carpeta">▲</button>
+          <button ${i===lista.length-1?'disabled':''} onclick="_vedMoverCorte('${c.id}',1)" title="Bajar dentro de esta carpeta">▼</button>
+        </div>
+        <span class="ved-corte-rango">${_vedFormatoTiempo(c.inicio)}–${_vedFormatoTiempo(c.fin)}</span>
+        ${c.categoria?`<span class="ved-corte-cat">${eH(c.categoria)}</span>`:''}
+        ${_vedBadgeResultado(c.resultado)}
+        <span class="ved-corte-etq">${eH(c.etiqueta||'')}</span>
+        <div class="ved-corte-acciones">
+          <button class="btn b-ghost b-sm" onclick="_vedReproducirCorte('${c.id}')">▶️ Ver</button>
+          <button class="btn b-ghost b-sm" onclick="_vedAbrirEditarCorte('${c.id}')" title="Cambiar nombre/etiqueta, categoría, resultado e inicio/fin">✏️ Renombrar</button>
+          <button class="btn b-lila b-sm" onclick="_vedAbrirDibujo('${c.id}')">🎨 Dibujar${(c.dibujos||[]).length?' ('+c.dibujos.length+')':''}</button>
+          <button class="btn b-azul b-sm" onclick="_vedExportarCorte('${c.id}')">⬇️ Descargar</button>
+          <button class="btn b-rojo b-sm" onclick="_vedBorrarCorte('${c.id}')">🗑</button>
+        </div>
+      </div>`).join('');
+    return `
+      <div class="ved-carpeta-hdr" style="display:flex;align-items:center;gap:8px;padding:8px 10px;margin-top:10px;border-radius:8px;background:rgba(255,255,255,.04);border-left:4px solid ${g.color};cursor:pointer" onclick="_vedToggleCarpeta('${g.grupo}')">
+        <span style="font-size:13px">${colapsada?'▶':'▼'} ${g.icono} ${g.grupo}</span>
+        <span style="font-size:10.5px;color:var(--gris)">(${lista.length})</span>
       </div>
-      <span class="ved-corte-rango">${_vedFormatoTiempo(c.inicio)}–${_vedFormatoTiempo(c.fin)}</span>
-      ${c.categoria?`<span class="ved-corte-cat">${eH(c.categoria)}</span>`:''}
-      <span class="ved-corte-etq">${eH(c.etiqueta||'')}</span>
-      <div class="ved-corte-acciones">
-        <button class="btn b-ghost b-sm" onclick="_vedReproducirCorte('${c.id}')">▶️ Ver</button>
-        <button class="btn b-ghost b-sm" onclick="_vedAbrirEditarCorte('${c.id}')" title="Cambiar nombre/etiqueta y categoría">✏️ Renombrar</button>
-        <button class="btn b-lila b-sm" onclick="_vedAbrirDibujo('${c.id}')">🎨 Dibujar${(c.dibujos||[]).length?' ('+c.dibujos.length+')':''}</button>
-        <button class="btn b-azul b-sm" onclick="_vedExportarCorte('${c.id}')">⬇️ Descargar</button>
-        <button class="btn b-rojo b-sm" onclick="_vedBorrarCorte('${c.id}')">🗑</button>
-      </div>
-    </div>`).join('');
+      ${filas}`;
+  }).join('');
   _vedActualizarBarraSeleccion();
 }
 
@@ -18216,6 +18420,31 @@ function _vedColorConAlpha(hex,alpha){
   const m=/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex||'');
   if(!m) return 'rgba(248,81,73,'+alpha+')';
   return 'rgba('+parseInt(m[1],16)+','+parseInt(m[2],16)+','+parseInt(m[3],16)+','+alpha+')';
+}
+// Negro o blanco, lo que mejor se lea encima de un color de fondo dado
+// (fórmula de luminancia relativa) — para el número dentro del marcador
+// de jugador, que si no se vuelve ilegible con colores claros como el
+// blanco casi puro de la paleta.
+function _vedColorTextoContraste(hex){
+  const m=/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex||'');
+  if(!m) return '#fff';
+  const r=parseInt(m[1],16),g=parseInt(m[2],16),b=parseInt(m[3],16);
+  const luminancia=(0.299*r+0.587*g+0.114*b)/255;
+  return luminancia>0.6?'#111':'#fff';
+}
+// Distancia real aproximada (en metros) de una forma "regla", a partir de
+// la calibración guardada en el proyecto (proyecto.calibracion = {
+// distNorm, metros }, la longitud normalizada y el valor real en metros
+// de la última regla con la que se calibró). Sin calibrar, devuelve null
+// — mejor avisar claramente que no se puede medir que inventar un número.
+// OJO: es una aproximación lineal en 2D sobre la imagen, sin corrección
+// de perspectiva de cámara — válida para hacerse una idea rápida, no para
+// una medición topográfica exacta.
+function _vedDistanciaRegla(d){
+  const cal=_vedProyectoActual()?.calibracion;
+  if(!cal||!cal.distNorm) return null;
+  const distNorm=Math.hypot(d.x2-d.x1,d.y2-d.y1);
+  return (distNorm/cal.distNorm)*cal.metros;
 }
 function _vedDibujarForma(ctx,d,box){
   const X=n=>box.ox+n*box.dw, Y=n=>box.oy+n*box.dh;
@@ -18313,6 +18542,49 @@ function _vedDibujarForma(ctx,d,box){
     }
     const radioPunto=Math.max(5,box.dw*0.013);
     pts.forEach(p=>{ ctx.beginPath();ctx.arc(p.x,p.y,radioPunto,0,Math.PI*2);ctx.stroke(); });
+  }else if(d.tipo==='regla'){
+    // Medidor de distancia — línea con topes perpendiculares en cada
+    // extremo (como una cinta métrica) y una etiqueta con la distancia
+    // real aproximada, si el proyecto ya se ha calibrado una vez con una
+    // medida real conocida (ver _vedDistanciaRegla). Sin calibrar, se
+    // avisa en vez de inventarse un número.
+    const x1=X(d.x1),y1=Y(d.y1),x2=X(d.x2),y2=Y(d.y2);
+    ctx.lineWidth=Math.max(2,box.dw*0.0035);
+    ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+    const ang=Math.atan2(y2-y1,x2-x1), perp=ang+Math.PI/2, tope=Math.max(6,box.dw*0.012);
+    [[x1,y1],[x2,y2]].forEach(([px,py])=>{
+      ctx.beginPath();
+      ctx.moveTo(px-tope*Math.cos(perp),py-tope*Math.sin(perp));
+      ctx.lineTo(px+tope*Math.cos(perp),py+tope*Math.sin(perp));
+      ctx.stroke();
+    });
+    const metros=_vedDistanciaRegla(d);
+    const etiqueta=metros!=null?('≈'+metros.toFixed(1)+' m'):'sin calibrar';
+    const tamFuenteR=Math.max(11,Math.round(box.dw*0.022));
+    ctx.font='bold '+tamFuenteR+'px Arial,sans-serif';
+    const mx=(x1+x2)/2, my=(y1+y2)/2;
+    const anchoTxt=ctx.measureText(etiqueta).width;
+    ctx.fillStyle='rgba(0,0,0,.62)';
+    ctx.fillRect(mx-anchoTxt/2-4,my-tamFuenteR-8,anchoTxt+8,tamFuenteR+6);
+    ctx.fillStyle=col;
+    ctx.textAlign='center'; ctx.textBaseline='top';
+    ctx.fillText(etiqueta,mx,my-tamFuenteR-5);
+    ctx.textAlign='left';
+  }else if(d.tipo==='jugador'){
+    // Marcador numerado de jugador — un círculo relleno con el dorsal
+    // dentro, como las fichas de formación táctica de TacticLip, pero sin
+    // necesitar una ficha de equipo: el número se escribe a mano al
+    // colocarlo.
+    const r=Math.max(11,box.dw*0.024);
+    const cx=X(d.x), cy=Y(d.y);
+    ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.fillStyle=col; ctx.fill();
+    ctx.lineWidth=Math.max(1.5,box.dw*0.0028); ctx.strokeStyle='rgba(0,0,0,.55)'; ctx.stroke();
+    ctx.fillStyle=_vedColorTextoContraste(col);
+    const tamFuenteJ=Math.max(11,Math.round(r*1.05));
+    ctx.font='bold '+tamFuenteJ+'px Arial,sans-serif';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(String(d.numero!=null?d.numero:''),cx,cy+1);
+    ctx.textAlign='left'; ctx.textBaseline='alphabetic';
   }else if(d.tipo==='texto'){
     const tamFuente=Math.max(13,Math.round(box.dw*0.03));
     ctx.font='bold '+tamFuente+'px Arial,sans-serif';
@@ -18502,6 +18774,15 @@ function _vedPointerDown(ev){
     _vedRedibujarOverlayTrabajo({tipo:'enlace',puntos:_vedDibActivo.puntosEnlace,color:_vedDibActivo.color});
     return;
   }
+  if(_vedDibActivo.herramienta==='jugador'){
+    // No es arrastrar: un clic coloca el marcador y se pide el dorsal.
+    const numero=prompt('Número de dorsal del jugador:');
+    if(numero!==null && numero.trim()!==''){
+      _vedDibActivo.trabajo.push({id:_vedId('d'),tipo:'jugador',x:nx,y:ny,numero:numero.trim().slice(0,3),color:_vedDibActivo.color,t:_vedDibActivo.tiempoT0||0,dur:_vedDibActivo.tiempoDur===undefined?null:_vedDibActivo.tiempoDur});
+      _vedRedibujarOverlayTrabajo();
+    }
+    return;
+  }
   _vedDibActivo.puntoInicial={nx,ny};
 }
 function _vedPointerMove(ev){
@@ -18535,9 +18816,29 @@ function _vedPointerUp(ev){
     forma.id=_vedId('d');
     forma.t=_vedDibActivo.tiempoT0||0;
     forma.dur=_vedDibActivo.tiempoDur===undefined?null:_vedDibActivo.tiempoDur;
+    if(forma.tipo==='regla') _vedPedirCalibracionRegla(forma);
     _vedDibActivo.trabajo.push(forma);
   }
   _vedRedibujarOverlayTrabajo();
+}
+// Al dibujar una regla, se ofrece calibrarla con ella: si el usuario
+// escribe la distancia real (en metros) de la línea que acaba de trazar
+// (por ejemplo, el ancho del área, 16.5 m), esa escala se guarda en el
+// proyecto y a partir de ahí TODAS las reglas del proyecto muestran la
+// distancia aproximada. Dejarlo en blanco no calibra nada — la regla se
+// dibuja igualmente, solo que mostrará "sin calibrar" hasta que se
+// calibre con otra. Es una aproximación en 2D, sin corregir perspectiva.
+function _vedPedirCalibracionRegla(forma){
+  const proyecto=_vedProyectoActual(); if(!proyecto) return;
+  const distNorm=Math.hypot(forma.x2-forma.x1,forma.y2-forma.y1);
+  if(distNorm<0.002) return; // línea casi de longitud cero, no sirve para calibrar
+  const respuesta=prompt('¿Qué distancia real tiene esta línea, en metros? (déjalo en blanco para no calibrar y usar la calibración ya guardada, si hay alguna)');
+  if(respuesta==null) return;
+  const metros=parseFloat(respuesta.replace(',','.'));
+  if(!isFinite(metros)||metros<=0) return;
+  proyecto.calibracion={distNorm,metros};
+  saveVDB();
+  toast('📏 Regla calibrada: '+metros+' m — todas las reglas de este proyecto ya muestran la distancia aproximada');
 }
 function _vedTerminarEnlace(){
   if(!_vedDibActivo || !_vedDibActivo.puntosEnlace || _vedDibActivo.puntosEnlace.length<2) return;
@@ -18557,7 +18858,8 @@ function _vedPuntosClaveForma(d){
   if(d.tipo==='triangulo') return [{x:d.x1,y:d.y1},{x:d.x2,y:d.y2},{x:d.x3,y:d.y3}];
   if(d.tipo==='enlace') return d.puntos||[];
   if(d.tipo==='texto') return [{x:d.x,y:d.y},{x:d.x+0.1,y:d.y+0.05}];
-  return [{x:d.x1,y:d.y1},{x:d.x2,y:d.y2}]; // linea/flecha/flechaCurva/trayectoria
+  if(d.tipo==='jugador') return [{x:d.x-0.03,y:d.y-0.03},{x:d.x+0.03,y:d.y+0.03}];
+  return [{x:d.x1,y:d.y1},{x:d.x2,y:d.y2}]; // linea/flecha/flechaCurva/trayectoria/regla
 }
 // Desplaza TODOS los puntos de una forma por (dx,dy) en coordenadas
 // normalizadas — así "arrastrar para mover" funciona igual sea cual sea
@@ -18568,7 +18870,8 @@ function _vedTrasladarForma(d,dx,dy){
   if(d.tipo==='triangulo'){ d.x1+=dx;d.y1+=dy;d.x2+=dx;d.y2+=dy;d.x3+=dx;d.y3+=dy; return; }
   if(d.tipo==='enlace'){ (d.puntos||[]).forEach(p=>{p.x+=dx;p.y+=dy;}); return; }
   if(d.tipo==='texto'){ d.x+=dx; d.y+=dy; return; }
-  d.x1+=dx; d.y1+=dy; d.x2+=dx; d.y2+=dy; // linea/flecha/flechaCurva/trayectoria
+  if(d.tipo==='jugador'){ d.x+=dx; d.y+=dy; return; }
+  d.x1+=dx; d.y1+=dy; d.x2+=dx; d.y2+=dy; // linea/flecha/flechaCurva/trayectoria/regla
 }
 // Distancia de un punto (px,py) a un segmento — para el test de acierto
 // sobre líneas/flechas/trayectorias/el contorno de un enlace.
@@ -18587,7 +18890,7 @@ function _vedBuscarFormaEnPunto(px,py,box){
   const tol=14;
   for(let i=_vedDibActivo.trabajo.length-1;i>=0;i--){
     const d=_vedDibActivo.trabajo[i];
-    if(d.tipo==='linea'||d.tipo==='flecha'||d.tipo==='trayectoria'){
+    if(d.tipo==='linea'||d.tipo==='flecha'||d.tipo==='trayectoria'||d.tipo==='regla'){
       if(_vedDistanciaPuntoSegmento(px,py,X(d.x1),Y(d.y1),X(d.x2),Y(d.y2))<=tol) return d;
     }else if(d.tipo==='flechaCurva'){
       const x1=X(d.x1),y1=Y(d.y1),x2=X(d.x2),y2=Y(d.y2);
@@ -18626,6 +18929,9 @@ function _vedBuscarFormaEnPunto(px,py,box){
       const ancho=(d.texto||'').length*tamFuente*0.55;
       const tx=X(d.x),ty=Y(d.y);
       if(px>=tx-4-tol&&px<=tx+ancho+4+tol&&py>=ty-2-tol&&py<=ty+tamFuente+8+tol) return d;
+    }else if(d.tipo==='jugador'){
+      const r=Math.max(11,box.dw*0.024);
+      if(Math.hypot(px-X(d.x),py-Y(d.y))<=r+tol) return d;
     }
   }
   return null;
@@ -18769,6 +19075,9 @@ function _vedFormaDesdeArrastre(inicio,fin,herramienta,color){
     // isósceles sencillo, suficiente para señalar apoyos/triángulos.
     const x1=inicio.nx,y1=fin.ny,x2=fin.nx,y2=fin.ny,x3=(inicio.nx+fin.nx)/2,y3=inicio.ny;
     return {tipo:'triangulo',x1,y1,x2,y2,x3,y3,color};
+  }
+  if(herramienta==='regla'){
+    return {tipo:'regla',x1:inicio.nx,y1:inicio.ny,x2:fin.nx,y2:fin.ny,color};
   }
   return null;
 }
