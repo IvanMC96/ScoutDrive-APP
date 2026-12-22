@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title id="page-title">Scoutdrive</title>
-<meta name="app-version" content="2026-12-22-2">
+<meta name="app-version" content="2026-12-22-3">
 
 <!-- ── AUTO-ACTUALIZACIÓN — comprueba si hay una versión más reciente
      publicada (al abrir la app y cada vez que se vuelve a ella tras
@@ -1354,19 +1354,26 @@ body.solo-lectura .ed-panel-form {
 .ved-card-acciones{display:flex;gap:6px;padding:0 12px 10px;}
 .ved-empty{padding:40px 20px;text-align:center;color:var(--gris);font-size:12px;}
 
-.ved-ed-wrap{padding:18px 22px;max-width:1500px;margin:0 auto;display:flex;flex-direction:column;gap:16px;}
+.ved-ed-wrap{padding:18px 22px;max-width:1680px;margin:0 auto;display:flex;flex-direction:column;gap:16px;}
 /* Layout principal del editor: en pantallas anchas (tablet/horizontal,
-   ordenador — el uso principal según el usuario), los cortes quedan en
-   una columna a la izquierda y las herramientas de dibujo en otra a la
-   derecha, para no tener que bajar y subir entre ambas. En pantallas
-   estrechas (móvil/vertical) se apilan en una sola columna, como antes. */
-.ved-ed-cols{display:grid;grid-template-columns:minmax(280px,380px) 1fr;gap:16px;align-items:start;}
-.ved-ed-col-herramientas{position:sticky;top:10px;display:flex;flex-direction:column;gap:8px;min-width:0;}
+   ordenador — el uso principal según el usuario) el vídeo queda en medio,
+   con los cortes en una columna a su izquierda y las herramientas de
+   dibujo en otra a su derecha — como pedido, para tener todo a mano sin
+   bajar y subir. Debajo de las tres columnas va lo siguiente en
+   importancia: crear un corte nuevo con las marcas de inicio/fin. En
+   pantallas estrechas (móvil/vertical) todo se apila en una sola columna,
+   con el vídeo siempre arriba del todo (ver "order" más abajo).*/
+.ved-ed-cols{display:grid;grid-template-columns:minmax(260px,320px) minmax(420px,1fr) minmax(270px,350px);gap:16px;align-items:start;}
+.ved-ed-col-video{display:flex;flex-direction:column;gap:10px;min-width:0;}
+.ved-ed-col-cortes{position:sticky;top:10px;display:flex;flex-direction:column;gap:8px;min-width:0;max-height:calc(100vh - 20px);overflow-y:auto;}
+.ved-ed-col-herramientas{position:sticky;top:10px;display:flex;flex-direction:column;gap:8px;min-width:0;max-height:calc(100vh - 20px);overflow-y:auto;}
 .ved-herramientas-vacio{background:var(--bg2);border:1px dashed var(--border);border-radius:9px;
   padding:22px 16px;text-align:center;color:var(--gris);font-size:11.5px;line-height:1.5;}
-@media(max-width:900px){
+.ved-ed-abajo{margin-top:2px;}
+@media(max-width:1100px){
   .ved-ed-cols{grid-template-columns:1fr;}
-  .ved-ed-col-herramientas{position:static;}
+  .ved-ed-col-video{order:-1;}
+  .ved-ed-col-cortes,.ved-ed-col-herramientas{position:static;max-height:none;}
 }
 .ved-ed-hdr{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;}
 .ved-ed-tit{font-size:17px;font-weight:800;}
@@ -2300,6 +2307,24 @@ body.solo-lectura .ed-panel-form {
       <button class="btn b-rojo b-sm" onclick="borrarProyectoVideoActual()">🗑 Eliminar proyecto</button>
     </div>
 
+    <div class="ved-ed-cols">
+    <div class="ved-ed-col-cortes">
+    <div>
+      <div class="inicio-card-tit" style="font-size:13px;margin-bottom:2px">🎞️ Cortes de este vídeo — organizados por fase del juego</div>
+      <p style="font-size:9.5px;color:var(--gris);margin-bottom:8px">Cada corte se archiva solo en la carpeta de su fase, según la categoría que le pongas. Toca el título de una carpeta para plegarla/desplegarla. Dentro de cada carpeta, ordénalos con ▲▼ como quieras que queden en el vídeo final — ese orden es el que se usa al descargar varios juntos.</p>
+      <div class="ved-cortes-list" id="ved-cortes-list"></div>
+      <div class="ved-seleccion-bar" id="ved-seleccion-bar" style="display:none">
+        <span id="ved-seleccion-cuenta" style="font-size:11px;color:var(--gris)"></span>
+        <div style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">
+          <button class="btn b-ghost b-sm" onclick="_vedSeleccionarTodos(false)">✕ Vaciar selección</button>
+          <button class="btn b-azul b-sm" onclick="_vedExportarSeleccionSeparados()">⬇️ Descargar cada uno por separado</button>
+          <button class="btn b-verde b-sm" onclick="_vedExportarSeleccionJuntos()">🎬 Descargar todos juntos en un solo vídeo</button>
+        </div>
+      </div>
+    </div>
+    </div><!-- /ved-ed-col-cortes -->
+
+    <div class="ved-ed-col-video">
     <div class="ved-player-wrap" id="ved-player-wrap">
       <video id="ved-video" playsinline webkit-playsinline preload="metadata"></video>
       <canvas class="ved-canvas" id="ved-canvas"></canvas>
@@ -2319,71 +2344,8 @@ body.solo-lectura .ed-panel-form {
       </div>
       <button class="btn b-ghost b-sm" onclick="_vedCapturarFotograma()" title="Descarga una imagen (PNG) del fotograma actual con los dibujos que se vean en este instante">📸 Capturar fotograma</button>
     </div>
-    <p style="font-size:9.5px;color:var(--gris);margin:-4px 0 8px" title="Espacio: play/pausa · ←/→: ±5s · I/O: marcar inicio/fin · Mientras dibujas: 1-9 y 0 eligen herramienta, T/R/J Texto/Regla/Jugador, E Editar forma, Supr borra la forma seleccionada">⌨️ Atajos: Espacio play/pausa · ←/→ ±5s · I/O marca inicio/fin · (dibujando) 1-9/0 herramienta · T/R/J Texto/Regla/Jugador · E Editar · Supr borra</p>
-
-    <div class="ved-ed-cols">
-    <div class="ved-ed-col-cortes">
-    <div class="ved-form-corte">
-      <div class="ved-form-row">
-        <select id="ved-corte-categoria">
-          <option value="">(sin categoría)</option>
-          <optgroup label="🟢 Fase ofensiva (en posesión)">
-            <option>Ataque organizado</option>
-            <option>Salida de balón</option>
-            <option>Posesión / circulación</option>
-          </optgroup>
-          <optgroup label="🟠 Transición ofensiva (tras robo)">
-            <option>Transición ofensiva</option>
-            <option>Contraataque</option>
-          </optgroup>
-          <optgroup label="🔴 Fase defensiva (sin posesión)">
-            <option>Repliegue defensivo</option>
-            <option>Defensa organizada</option>
-            <option>Presión alta</option>
-          </optgroup>
-          <optgroup label="🟣 Transición defensiva (tras pérdida)">
-            <option>Transición defensiva</option>
-            <option>Contrapressing</option>
-          </optgroup>
-          <optgroup label="🔵 Balón parado">
-            <option>Saque de banda</option>
-            <option>Córner</option>
-            <option>Falta</option>
-            <option>Saque de puerta</option>
-            <option>Penalti</option>
-          </optgroup>
-          <optgroup label="⚪ Otros">
-            <option>Otra</option>
-          </optgroup>
-        </select>
-        <input type="text" id="ved-corte-etiqueta" placeholder="Etiqueta libre (opcional) — ej. 'Transición min 23'">
-      </div>
-      <div class="ved-form-row" id="ved-resultado-crear" style="gap:6px;align-items:center;flex-wrap:wrap">
-        <span style="font-size:11px;color:var(--gris)">Resultado (opcional):</span>
-        <button type="button" class="btn b-ghost b-sm ved-resultado-btn" data-val="exito" onclick="_vedElegirResultado('ved-resultado-crear','ved-corte-resultado','exito',this)">✅ Éxito</button>
-        <button type="button" class="btn b-ghost b-sm ved-resultado-btn" data-val="fallo" onclick="_vedElegirResultado('ved-resultado-crear','ved-corte-resultado','fallo',this)">❌ Fallo</button>
-        <button type="button" class="btn b-ghost b-sm ved-resultado-btn" data-val="neutro" onclick="_vedElegirResultado('ved-resultado-crear','ved-corte-resultado','neutro',this)">➖ Neutro</button>
-        <input type="hidden" id="ved-corte-resultado" value="">
-      </div>
-      <div style="display:flex;justify-content:flex-end">
-        <button class="btn b-verde" onclick="_vedCrearCorte()">✂️ Crear corte con las marcas de inicio/fin</button>
-      </div>
-    </div>
-
-    <div>
-      <div class="inicio-card-tit" style="font-size:13px;margin-bottom:2px">🎞️ Cortes de este vídeo — organizados por fase del juego</div>
-      <p style="font-size:9.5px;color:var(--gris);margin-bottom:8px">Cada corte se archiva solo en la carpeta de su fase, según la categoría que le pongas. Toca el título de una carpeta para plegarla/desplegarla. Dentro de cada carpeta, ordénalos con ▲▼ como quieras que queden en el vídeo final — ese orden es el que se usa al descargar varios juntos.</p>
-      <div class="ved-cortes-list" id="ved-cortes-list"></div>
-      <div class="ved-seleccion-bar" id="ved-seleccion-bar" style="display:none">
-        <span id="ved-seleccion-cuenta" style="font-size:11px;color:var(--gris)"></span>
-        <div style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">
-          <button class="btn b-ghost b-sm" onclick="_vedSeleccionarTodos(false)">✕ Vaciar selección</button>
-          <button class="btn b-azul b-sm" onclick="_vedExportarSeleccionSeparados()">⬇️ Descargar cada uno por separado</button>
-          <button class="btn b-verde b-sm" onclick="_vedExportarSeleccionJuntos()">🎬 Descargar todos juntos en un solo vídeo</button>
-        </div>
-      </div>
-    </div>
-    </div><!-- /ved-ed-col-cortes -->
+    <p style="font-size:9.5px;color:var(--gris);margin:-4px 0 8px" title="Espacio: play/pausa · ←/→: ±5s · I/O: marcar inicio/fin · Mientras dibujas: 1-9 y 0 eligen herramienta, T/R/J Texto/Regla/Jugador, E Editar forma, Supr borra la forma seleccionada · Mantén pulsada una forma para borrarla">⌨️ Atajos: Espacio play/pausa · ←/→ ±5s · I/O marca inicio/fin · (dibujando) 1-9/0 herramienta · T/R/J Texto/Regla/Jugador · E Editar · Supr borra · mantener pulsado borra</p>
+    </div><!-- /ved-ed-col-video -->
 
     <div class="ved-ed-col-herramientas">
     <!-- Se ve mientras NO se está dibujando sobre ningún corte: indica dónde aparecerán las herramientas -->
@@ -2461,6 +2423,58 @@ body.solo-lectura .ed-panel-form {
     </div>
     </div><!-- /ved-ed-col-herramientas -->
     </div><!-- /ved-ed-cols -->
+
+    <!-- Debajo de las tres columnas: el siguiente paso en importancia tras
+         marcar inicio/fin arriba en el vídeo — crear el corte con esas
+         marcas. A pantalla completa para que el formulario respire. -->
+    <div class="ved-ed-abajo">
+    <div class="ved-form-corte">
+      <div class="ved-form-row">
+        <select id="ved-corte-categoria">
+          <option value="">(sin categoría)</option>
+          <optgroup label="🟢 Fase ofensiva (en posesión)">
+            <option>Ataque organizado</option>
+            <option>Salida de balón</option>
+            <option>Posesión / circulación</option>
+          </optgroup>
+          <optgroup label="🟠 Transición ofensiva (tras robo)">
+            <option>Transición ofensiva</option>
+            <option>Contraataque</option>
+          </optgroup>
+          <optgroup label="🔴 Fase defensiva (sin posesión)">
+            <option>Repliegue defensivo</option>
+            <option>Defensa organizada</option>
+            <option>Presión alta</option>
+          </optgroup>
+          <optgroup label="🟣 Transición defensiva (tras pérdida)">
+            <option>Transición defensiva</option>
+            <option>Contrapressing</option>
+          </optgroup>
+          <optgroup label="🔵 Balón parado">
+            <option>Saque de banda</option>
+            <option>Córner</option>
+            <option>Falta</option>
+            <option>Saque de puerta</option>
+            <option>Penalti</option>
+          </optgroup>
+          <optgroup label="⚪ Otros">
+            <option>Otra</option>
+          </optgroup>
+        </select>
+        <input type="text" id="ved-corte-etiqueta" placeholder="Etiqueta libre (opcional) — ej. 'Transición min 23'">
+      </div>
+      <div class="ved-form-row" id="ved-resultado-crear" style="gap:6px;align-items:center;flex-wrap:wrap">
+        <span style="font-size:11px;color:var(--gris)">Resultado (opcional):</span>
+        <button type="button" class="btn b-ghost b-sm ved-resultado-btn" data-val="exito" onclick="_vedElegirResultado('ved-resultado-crear','ved-corte-resultado','exito',this)">✅ Éxito</button>
+        <button type="button" class="btn b-ghost b-sm ved-resultado-btn" data-val="fallo" onclick="_vedElegirResultado('ved-resultado-crear','ved-corte-resultado','fallo',this)">❌ Fallo</button>
+        <button type="button" class="btn b-ghost b-sm ved-resultado-btn" data-val="neutro" onclick="_vedElegirResultado('ved-resultado-crear','ved-corte-resultado','neutro',this)">➖ Neutro</button>
+        <input type="hidden" id="ved-corte-resultado" value="">
+      </div>
+      <div style="display:flex;justify-content:flex-end">
+        <button class="btn b-verde" onclick="_vedCrearCorte()">✂️ Crear corte con las marcas de inicio/fin</button>
+      </div>
+    </div>
+    </div><!-- /ved-ed-abajo -->
   </div>
 </div>
 
@@ -18853,21 +18867,31 @@ function _vedDibujarForma(ctx,d,box){
     ctx.moveTo(X(d.x1),Y(d.y1));ctx.lineTo(X(d.x2),Y(d.y2));ctx.lineTo(X(d.x3),Y(d.y3));
     ctx.closePath();ctx.stroke();
   }else if(d.tipo==='enlace'){
-    // Enlaza varios puntos (jugadores) con líneas + un círculo en cada
-    // vértice — para marcar visualmente la estructura/forma del equipo
-    // (como los círculos conectados de Metrica Sports). No calcula
-    // distancias reales en metros: para eso haría falta calibrar la
-    // cámara contra las líneas del campo, algo que esta app no hace —
+    // Enlaza varios puntos (jugadores): cada uno con un anillo en el
+    // suelo — la misma base que el "foco" (óvalo achatado, relleno
+    // translúcido + borde de color) — conectados por una línea entre
+    // anillo y anillo, al estilo de los gráficos de estructura de equipo
+    // de Metrica Sports/Once Sport que sirvieron de referencia. No
+    // calcula distancias reales en metros: para eso haría falta calibrar
+    // la cámara contra las líneas del campo, algo que esta app no hace —
     // esto es solo el apoyo visual.
     const pts=(d.puntos||[]).map(p=>({x:X(p.x),y:Y(p.y)}));
+    const radioAnillo=Math.max(7,box.dw*0.018);
+    const ryAnillo=radioAnillo*0.42;
     ctx.lineWidth=Math.max(2,box.dw*0.0045);
     if(pts.length>=2){
       ctx.beginPath();
       pts.forEach((p,i)=>{ if(i===0) ctx.moveTo(p.x,p.y); else ctx.lineTo(p.x,p.y); });
       ctx.stroke();
     }
-    const radioPunto=Math.max(5,box.dw*0.013);
-    pts.forEach(p=>{ ctx.beginPath();ctx.arc(p.x,p.y,radioPunto,0,Math.PI*2);ctx.stroke(); });
+    pts.forEach(p=>{
+      ctx.beginPath();
+      ctx.ellipse(p.x,p.y,radioAnillo,ryAnillo,0,0,Math.PI*2);
+      ctx.fillStyle=_vedColorConAlpha(col,.22);
+      ctx.fill();
+      ctx.strokeStyle=col;
+      ctx.stroke();
+    });
   }else if(d.tipo==='regla'){
     // Medidor de distancia — línea con topes perpendiculares en cada
     // extremo (como una cinta métrica) y una etiqueta con la distancia
@@ -19137,6 +19161,7 @@ function _vedPointerDown(ev){
   if(!_vedDibActivo) return;
   const {px,py}=_vedCoordCanvas(ev);
   const {nx,ny}=_vedCoordNormalizada(ev);
+  _vedCancelarPulsacionLarga(); // por si quedó alguna a medias de un toque anterior
 
   // 1) Si ya hay una forma seleccionada, tocar uno de sus tiradores de
   // tamaño la redimensiona — se comprueba ANTES que cualquier otra cosa,
@@ -19177,6 +19202,17 @@ function _vedPointerDown(ev){
   if(formaTocada){
     _vedSeleccionarForma(formaTocada);
     _vedDibActivo.arrastreForma={id:formaTocada.id,ultimoNx:nx,ultimoNy:ny};
+    // Mantener pulsada una forma (sin arrastrarla) ofrece borrarla — un
+    // atajo rápido además del botón "🗑 Eliminar" del panel, pensado para
+    // uso táctil. Si el dedo se mueve más que un pequeño margen antes de
+    // que pase el tiempo, se entiende que es un arrastre para moverla y
+    // se cancela (ver _vedPointerMove).
+    _vedDibActivo.pulsacionLargaOrigenPx={px,py};
+    _vedDibActivo.pulsacionLargaTimer=setTimeout(()=>{
+      _vedDibActivo.pulsacionLargaTimer=null;
+      _vedDibActivo.arrastreForma=null;
+      _vedConfirmarBorrarForma(formaTocada.id);
+    },550);
     _vedRedibujarOverlayTrabajo();
     return;
   }
@@ -19222,6 +19258,14 @@ function _vedPointerMove(ev){
     return;
   }
   if(_vedDibActivo.arrastreForma){
+    // Si el dedo se mueve de verdad (más de un pequeño margen desde donde
+    // empezó el toque), esto es un arrastre para mover la forma, no una
+    // pulsación mantenida quieta — se cancela la cuenta atrás de "borrar".
+    if(_vedDibActivo.pulsacionLargaTimer){
+      const {px,py}=_vedCoordCanvas(ev);
+      const origen=_vedDibActivo.pulsacionLargaOrigenPx;
+      if(origen && Math.hypot(px-origen.px,py-origen.py)>10) _vedCancelarPulsacionLarga();
+    }
     const {nx,ny}=_vedCoordNormalizada(ev);
     const drag=_vedDibActivo.arrastreForma;
     const forma=_vedDibActivo.trabajo.find(d=>d.id===drag.id);
@@ -19237,6 +19281,10 @@ function _vedPointerMove(ev){
 }
 function _vedPointerUp(ev){
   if(!_vedDibActivo) return;
+  // Soltar el dedo/ratón antes de que pase el tiempo de pulsación
+  // mantenida cancela la opción de borrar — ha sido un toque normal (o un
+  // arrastre, que ya la canceló antes en _vedPointerMove).
+  _vedCancelarPulsacionLarga();
   if(_vedDibActivo.arrastreResize){ _vedDibActivo.arrastreResize=null; return; }
   if(_vedDibActivo.arrastreForma){ _vedDibActivo.arrastreForma=null; return; }
   if(!_vedDibActivo.puntoInicial) return;
@@ -19620,6 +19668,28 @@ function _vedDeseleccionarForma(){
   _vedSeleccionarForma(null);
   _vedRedibujarOverlayTrabajo();
 }
+// Cancela la cuenta atrás de "mantener pulsado para borrar" (ver
+// _vedPointerDown/_vedPointerMove/_vedPointerUp) si estaba en marcha.
+function _vedCancelarPulsacionLarga(){
+  if(_vedDibActivo && _vedDibActivo.pulsacionLargaTimer){
+    clearTimeout(_vedDibActivo.pulsacionLargaTimer);
+    _vedDibActivo.pulsacionLargaTimer=null;
+  }
+}
+// Mantener pulsada una forma (sin arrastrarla) ofrece borrarla de un
+// vistazo, con confirmación — un atajo táctil además del botón "🗑
+// Eliminar esta forma" del panel de selección.
+function _vedConfirmarBorrarForma(id){
+  if(!_vedDibActivo) return;
+  const forma=_vedDibActivo.trabajo.find(d=>d.id===id);
+  if(!forma) return;
+  askDel('¿Borrar esta forma del dibujo?',()=>{
+    if(!_vedDibActivo) return;
+    _vedDibActivo.trabajo=_vedDibActivo.trabajo.filter(d=>d.id!==id);
+    if(_vedDibActivo.seleccionId===id) _vedSeleccionarForma(null);
+    _vedRedibujarOverlayTrabajo();
+  });
+}
 // Dibuja un rectángulo discontinuo alrededor de la forma seleccionada,
 // para que se vea claramente cuál es antes de arrastrarla/cambiarle el
 // color/borrarla.
@@ -19735,6 +19805,7 @@ function _vedBorrarTodoDibujo(){
   });
 }
 function _vedSalirModoDibujo(){
+  _vedCancelarPulsacionLarga();
   _vedDibActivo=null;
   document.getElementById('ved-toolbar').style.display='none';
   document.getElementById('ved-herramientas-vacio').style.display='';
