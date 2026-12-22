@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title id="page-title">Scoutdrive</title>
-<meta name="app-version" content="2026-12-22-1">
+<meta name="app-version" content="2026-12-22-2">
 
 <!-- ── AUTO-ACTUALIZACIÓN — comprueba si hay una versión más reciente
      publicada (al abrir la app y cada vez que se vuelve a ella tras
@@ -1354,7 +1354,20 @@ body.solo-lectura .ed-panel-form {
 .ved-card-acciones{display:flex;gap:6px;padding:0 12px 10px;}
 .ved-empty{padding:40px 20px;text-align:center;color:var(--gris);font-size:12px;}
 
-.ved-ed-wrap{padding:18px 22px;max-width:1150px;margin:0 auto;display:flex;flex-direction:column;gap:16px;}
+.ved-ed-wrap{padding:18px 22px;max-width:1500px;margin:0 auto;display:flex;flex-direction:column;gap:16px;}
+/* Layout principal del editor: en pantallas anchas (tablet/horizontal,
+   ordenador — el uso principal según el usuario), los cortes quedan en
+   una columna a la izquierda y las herramientas de dibujo en otra a la
+   derecha, para no tener que bajar y subir entre ambas. En pantallas
+   estrechas (móvil/vertical) se apilan en una sola columna, como antes. */
+.ved-ed-cols{display:grid;grid-template-columns:minmax(280px,380px) 1fr;gap:16px;align-items:start;}
+.ved-ed-col-herramientas{position:sticky;top:10px;display:flex;flex-direction:column;gap:8px;min-width:0;}
+.ved-herramientas-vacio{background:var(--bg2);border:1px dashed var(--border);border-radius:9px;
+  padding:22px 16px;text-align:center;color:var(--gris);font-size:11.5px;line-height:1.5;}
+@media(max-width:900px){
+  .ved-ed-cols{grid-template-columns:1fr;}
+  .ved-ed-col-herramientas{position:static;}
+}
 .ved-ed-hdr{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;}
 .ved-ed-tit{font-size:17px;font-weight:800;}
 .ved-player-wrap{position:relative;width:100%;background:#000;border-radius:10px;overflow:hidden;
@@ -2308,6 +2321,8 @@ body.solo-lectura .ed-panel-form {
     </div>
     <p style="font-size:9.5px;color:var(--gris);margin:-4px 0 8px" title="Espacio: play/pausa · ←/→: ±5s · I/O: marcar inicio/fin · Mientras dibujas: 1-9 y 0 eligen herramienta, T/R/J Texto/Regla/Jugador, E Editar forma, Supr borra la forma seleccionada">⌨️ Atajos: Espacio play/pausa · ←/→ ±5s · I/O marca inicio/fin · (dibujando) 1-9/0 herramienta · T/R/J Texto/Regla/Jugador · E Editar · Supr borra</p>
 
+    <div class="ved-ed-cols">
+    <div class="ved-ed-col-cortes">
     <div class="ved-form-corte">
       <div class="ved-form-row">
         <select id="ved-corte-categoria">
@@ -2368,7 +2383,11 @@ body.solo-lectura .ed-panel-form {
         </div>
       </div>
     </div>
+    </div><!-- /ved-ed-col-cortes -->
 
+    <div class="ved-ed-col-herramientas">
+    <!-- Se ve mientras NO se está dibujando sobre ningún corte: indica dónde aparecerán las herramientas -->
+    <div class="ved-herramientas-vacio" id="ved-herramientas-vacio">🎨 Las herramientas de dibujo aparecen aquí.<br>Pulsa «✏️ Dibujar» en uno de los cortes de la izquierda para empezar.</div>
     <!-- Barra de herramientas de dibujo — solo visible mientras se está dibujando sobre un corte -->
     <div class="ved-toolbar" id="ved-toolbar" style="display:none">
       <button class="ved-tool-btn" data-tool="linea" onclick="_vedElegirHerramienta('linea')">— Línea</button>
@@ -2412,9 +2431,18 @@ body.solo-lectura .ed-panel-form {
       <div class="ved-color-sw ved-color-sw-sel" style="background:#3fb950" data-color="#3fb950" onclick="_vedCambiarColorSeleccion('#3fb950',this)"></div>
       <div class="ved-color-sw ved-color-sw-sel" style="background:#e6edf3" data-color="#e6edf3" onclick="_vedCambiarColorSeleccion('#e6edf3',this)"></div>
       <div class="ved-toolbar-sep"></div>
+      <button class="btn b-ghost b-sm" onclick="_vedCambiarTamanoSeleccion(0.85)" title="Reducir tamaño">➖ Tamaño</button>
+      <button class="btn b-ghost b-sm" onclick="_vedCambiarTamanoSeleccion(1.176)" title="Aumentar tamaño">➕ Tamaño</button>
+      <span id="ved-sel-texto-wrap" style="display:none;align-items:center;gap:5px">
+        <input type="text" id="ved-sel-texto-input" placeholder="Texto" style="width:140px" onchange="_vedCambiarTextoSeleccion()">
+      </span>
+      <span id="ved-sel-numero-wrap" style="display:none;align-items:center;gap:5px">
+        <input type="text" id="ved-sel-numero-input" placeholder="Nº" maxlength="3" style="width:50px" onchange="_vedCambiarNumeroSeleccion()">
+      </span>
+      <div class="ved-toolbar-sep"></div>
       <button class="btn b-rojo b-sm" onclick="_vedEliminarFormaSeleccionada()">🗑 Eliminar esta forma</button>
       <button class="btn b-ghost b-sm" onclick="_vedDeseleccionarForma()">✕ Deseleccionar</button>
-      <span style="font-size:10px;color:var(--gris);margin-left:auto">Arrástrala para moverla</span>
+      <span style="font-size:10px;color:var(--gris);margin-left:auto">Arrástrala para moverla, o tira del cuadradito blanco para cambiar su tamaño</span>
     </div>
     <div class="ved-toolbar" id="ved-tiempo-panel" style="display:none;margin-top:8px">
       <label style="display:flex;align-items:center;gap:7px;font-size:11px;color:var(--blanco);cursor:pointer">
@@ -2431,6 +2459,8 @@ body.solo-lectura .ed-panel-form {
       </div>
       <span id="ved-dib-tiempo-info" style="font-size:9.5px;color:var(--gris);margin-left:auto"></span>
     </div>
+    </div><!-- /ved-ed-col-herramientas -->
+    </div><!-- /ved-ed-cols -->
   </div>
 </div>
 
@@ -18345,6 +18375,7 @@ async function abrirEditorVideo(id){
   _vedDibActivo=null;
   _vedSeleccionados=new Set();
   document.getElementById('ved-toolbar').style.display='none';
+  document.getElementById('ved-herramientas-vacio').style.display='';
   document.getElementById('ved-ed-nombre').textContent=proyecto.nombre||'Sin nombre';
   document.getElementById('ved-ed-sub').textContent=proyecto.nombreArchivo?('Archivo: '+proyecto.nombreArchivo):'';
   document.getElementById('ved-marca-inicio').textContent='—';
@@ -18786,14 +18817,36 @@ function _vedDibujarForma(ctx,d,box){
     ctx.lineWidth=Math.max(2,box.dw*0.004);
     ctx.beginPath();ctx.arc(X(d.cx),Y(d.cy),Math.max(2,d.r*box.dw),0,Math.PI*2);ctx.stroke();
   }else if(d.tipo==='foco'){
-    // "Spotlight" — círculo con degradado radial, sin borde duro, para
-    // resaltar a un jugador o una zona concreta del fotograma.
+    // "Foco" — al estilo de los gráficos de seguimiento de Metrica Sports/
+    // Once Sport/retransmisión de TV: un anillo en el suelo bajo el
+    // jugador + un haz de luz vertical que sube desde ahí (más intenso
+    // junto al anillo, desvaneciéndose hacia arriba), en vez de un simple
+    // brillo redondo que solo "se hace más grande". Mismos campos de
+    // siempre (cx,cy,r,color) — compatible con focos guardados antes.
     const cx=X(d.cx),cy=Y(d.cy),r=Math.max(6,d.r*box.dw);
-    const grad=ctx.createRadialGradient(cx,cy,0,cx,cy,r);
-    grad.addColorStop(0,_vedColorConAlpha(col,.55));
-    grad.addColorStop(1,_vedColorConAlpha(col,0));
-    ctx.fillStyle=grad;
-    ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fill();
+    const anchoBase=r*1.7, anchoArriba=r*1.05;
+    ctx.beginPath();
+    ctx.moveTo(cx-anchoBase/2,cy);
+    ctx.lineTo(cx+anchoBase/2,cy);
+    ctx.lineTo(cx+anchoArriba/2,0);
+    ctx.lineTo(cx-anchoArriba/2,0);
+    ctx.closePath();
+    const gradHaz=ctx.createLinearGradient(cx,cy,cx,0);
+    gradHaz.addColorStop(0,_vedColorConAlpha(col,.4));
+    gradHaz.addColorStop(1,_vedColorConAlpha(col,0));
+    ctx.fillStyle=gradHaz;
+    ctx.fill();
+    // Anillo en el suelo — elipse achatada (como una sombra/marca vista en
+    // perspectiva), con relleno suave y borde marcado para que se vea
+    // claro a quién señala, incluso con el haz de fondo quitado.
+    const ry=r*0.42;
+    ctx.beginPath();
+    ctx.ellipse(cx,cy,r,ry,0,0,Math.PI*2);
+    ctx.fillStyle=_vedColorConAlpha(col,.22);
+    ctx.fill();
+    ctx.lineWidth=Math.max(2,box.dw*0.0045);
+    ctx.strokeStyle=col;
+    ctx.stroke();
   }else if(d.tipo==='triangulo'){
     ctx.lineWidth=Math.max(2,box.dw*0.004);
     ctx.beginPath();
@@ -18848,7 +18901,7 @@ function _vedDibujarForma(ctx,d,box){
     // dentro, como las fichas de formación táctica de TacticLip, pero sin
     // necesitar una ficha de equipo: el número se escribe a mano al
     // colocarlo.
-    const r=Math.max(11,box.dw*0.024);
+    const r=Math.max(11,box.dw*0.024*(d.escala||1));
     const cx=X(d.x), cy=Y(d.y);
     ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.fillStyle=col; ctx.fill();
     ctx.lineWidth=Math.max(1.5,box.dw*0.0028); ctx.strokeStyle='rgba(0,0,0,.55)'; ctx.stroke();
@@ -18859,7 +18912,7 @@ function _vedDibujarForma(ctx,d,box){
     ctx.fillText(String(d.numero!=null?d.numero:''),cx,cy+1);
     ctx.textAlign='left'; ctx.textBaseline='alphabetic';
   }else if(d.tipo==='texto'){
-    const tamFuente=Math.max(13,Math.round(box.dw*0.03));
+    const tamFuente=Math.max(13,Math.round(box.dw*0.03*(d.escala||1)));
     ctx.font='bold '+tamFuente+'px Arial,sans-serif';
     ctx.textBaseline='top';
     const tx=X(d.x), ty=Y(d.y);
@@ -18999,7 +19052,8 @@ function _vedAbrirDibujo(corteId){
   // comportaban todos los dibujos antes de añadir este control, para que
   // nada cambie a menos que el usuario decida activar el modo "por
   // momento" (ver _vedCambiarTiempoDibujo/_vedUsarMomentoActual).
-  _vedDibActivo={corteId,herramienta:'flecha',color:'#f85149',trabajo,puntoInicial:null,puntosEnlace:[],seleccionId:null,arrastreForma:null,tiempoT0:0,tiempoDur:null};
+  _vedDibActivo={corteId,herramienta:'flecha',color:'#f85149',trabajo,puntoInicial:null,puntosEnlace:[],seleccionId:null,arrastreForma:null,arrastreResize:null,tiempoT0:0,tiempoDur:null};
+  document.getElementById('ved-herramientas-vacio').style.display='none';
   document.getElementById('ved-toolbar').style.display='flex';
   document.getElementById('ved-btn-terminar-enlace').style.display='none';
   document.querySelectorAll('.ved-tool-btn').forEach(b=>b.classList.toggle('on',b.dataset.tool==='flecha'));
@@ -19055,49 +19109,104 @@ function _vedCoordCanvas(ev){
   const rect=canvas.getBoundingClientRect();
   return {px:ev.clientX-rect.left, py:ev.clientY-rect.top};
 }
+// Añade el siguiente vértice a una cadena de puntos a medio construir
+// ("⛓️ Enlazar jugadores" o "🟩 Área de formación") — factorizado porque
+// hace falta llamarlo tanto si la cadena ya está empezada (toque normal,
+// sin pasar por la selección de formas) como al poner el primer punto
+// sobre lienzo vacío.
+function _vedAnadirPuntoCadena(nx,ny){
+  _vedDibActivo.puntosEnlace.push({x:nx,y:ny});
+  const minPuntos=_vedDibActivo.herramienta==='areaFormacion'?3:2;
+  document.getElementById('ved-btn-terminar-enlace').style.display=_vedDibActivo.puntosEnlace.length>=minPuntos?'':'none';
+  _vedRedibujarOverlayTrabajo({tipo:_vedDibActivo.herramienta,puntos:_vedDibActivo.puntosEnlace,color:_vedDibActivo.color});
+}
+// Tras crear CUALQUIER forma nueva (arrastrando, a clic, o cerrando una
+// cadena de puntos), la deja auto-seleccionada — así el panel de "Forma
+// seleccionada" (color/tamaño/texto/tiempo/borrar) se abre YA sobre ella,
+// sin tener que ir a buscarla con "Editar forma" — y resetea el tiempo por
+// defecto de la PRÓXIMA forma a "👁️ Visible todo el corte", para que cada
+// forma tenga su propia ventana de tiempo en vez de heredar sin querer la
+// que se hubiera dejado puesta para la anterior.
+function _vedTerminarFormaRecienCreada(forma){
+  _vedDibActivo.tiempoT0=0;
+  _vedDibActivo.tiempoDur=null;
+  _vedSeleccionarForma(forma);
+  _vedRedibujarOverlayTrabajo();
+}
 function _vedPointerDown(ev){
   if(!_vedDibActivo) return;
-  if(_vedDibActivo.herramienta==='editar'){
-    const canvas=document.getElementById('ved-canvas');
-    const video=document.getElementById('ved-video');
-    const box=_vedLetterbox(canvas.width,canvas.height,video.videoWidth,video.videoHeight);
-    const {px,py}=_vedCoordCanvas(ev);
-    const forma=_vedBuscarFormaEnPunto(px,py,box);
-    _vedSeleccionarForma(forma);
+  const {px,py}=_vedCoordCanvas(ev);
+  const {nx,ny}=_vedCoordNormalizada(ev);
+
+  // 1) Si ya hay una forma seleccionada, tocar uno de sus tiradores de
+  // tamaño la redimensiona — se comprueba ANTES que cualquier otra cosa,
+  // porque los tiradores suelen quedar en el borde/fuera de la silueta de
+  // la propia forma.
+  if(_vedDibActivo.seleccionId){
+    const forma=_vedDibActivo.trabajo.find(d=>d.id===_vedDibActivo.seleccionId);
     if(forma){
-      const {nx,ny}=_vedCoordNormalizada(ev);
-      _vedDibActivo.arrastreForma={id:forma.id,ultimoNx:nx,ultimoNy:ny};
+      const canvas=document.getElementById('ved-canvas');
+      const video=document.getElementById('ved-video');
+      const box=_vedLetterbox(canvas.width,canvas.height,video.videoWidth,video.videoHeight);
+      const tirador=_vedTiradorTocado(forma,px,py,box);
+      if(tirador){
+        _vedDibActivo.arrastreResize={id:forma.id,indice:tirador.indice};
+        return;
+      }
     }
+  }
+
+  // 2) Cadena de puntos a medio construir (enlace/área): un toque SIEMPRE
+  // añade el siguiente vértice — no se deja interrumpir por la selección
+  // de otra forma a medio camino, para no tirar sin querer el trabajo ya
+  // hecho.
+  if((_vedDibActivo.herramienta==='enlace'||_vedDibActivo.herramienta==='areaFormacion') && _vedDibActivo.puntosEnlace.length){
+    _vedAnadirPuntoCadena(nx,ny);
+    return;
+  }
+
+  // 3) Tocar una forma YA dibujada, con CUALQUIER herramienta activa, la
+  // selecciona (y queda lista para arrastrarla y moverla) en vez de
+  // dibujar algo nuevo encima — solo se dibuja algo nuevo al tocar el
+  // lienzo vacío. Para empezar un trazo nuevo justo al lado de una forma
+  // ya existente (no literalmente encima), esto no estorba.
+  const canvas=document.getElementById('ved-canvas');
+  const video=document.getElementById('ved-video');
+  const box=_vedLetterbox(canvas.width,canvas.height,video.videoWidth,video.videoHeight);
+  const formaTocada=_vedBuscarFormaEnPunto(px,py,box);
+  if(formaTocada){
+    _vedSeleccionarForma(formaTocada);
+    _vedDibActivo.arrastreForma={id:formaTocada.id,ultimoNx:nx,ultimoNy:ny};
     _vedRedibujarOverlayTrabajo();
     return;
   }
-  const {nx,ny}=_vedCoordNormalizada(ev);
+  if(_vedDibActivo.seleccionId) _vedSeleccionarForma(null);
+
+  if(_vedDibActivo.herramienta==='editar'){
+    // Herramienta "neutra": no dibuja nada por sí misma — sirve para
+    // tocar y soltar formas sin arriesgarte a crear una nueva sin querer
+    // mientras tanteas el vídeo.
+    return;
+  }
   if(_vedDibActivo.herramienta==='texto'){
     const texto=prompt('Texto a mostrar sobre el vídeo:');
     if(texto && texto.trim()){
-      _vedDibActivo.trabajo.push({id:_vedId('d'),tipo:'texto',x:nx,y:ny,texto:texto.trim(),color:_vedDibActivo.color,t:_vedDibActivo.tiempoT0||0,dur:_vedDibActivo.tiempoDur===undefined?null:_vedDibActivo.tiempoDur});
-      _vedRedibujarOverlayTrabajo();
+      const forma={id:_vedId('d'),tipo:'texto',x:nx,y:ny,texto:texto.trim(),color:_vedDibActivo.color,t:_vedDibActivo.tiempoT0||0,dur:_vedDibActivo.tiempoDur===undefined?null:_vedDibActivo.tiempoDur};
+      _vedDibActivo.trabajo.push(forma);
+      _vedTerminarFormaRecienCreada(forma);
     }
     return;
   }
   if(_vedDibActivo.herramienta==='enlace'||_vedDibActivo.herramienta==='areaFormacion'){
-    // No es arrastrar: cada clic añade un vértice (un "jugador" en el
-    // enlace, una esquina del área en la formación) a la cadena — se
-    // cierra con el botón "✓ Terminar..." de la barra. El área necesita al
-    // menos 3 puntos para tener una superficie real que rellenar; el
-    // enlace, con 2 ya tiene sentido (una simple conexión entre dos).
-    _vedDibActivo.puntosEnlace.push({x:nx,y:ny});
-    const minPuntos=_vedDibActivo.herramienta==='areaFormacion'?3:2;
-    document.getElementById('ved-btn-terminar-enlace').style.display=_vedDibActivo.puntosEnlace.length>=minPuntos?'':'none';
-    _vedRedibujarOverlayTrabajo({tipo:_vedDibActivo.herramienta,puntos:_vedDibActivo.puntosEnlace,color:_vedDibActivo.color});
+    _vedAnadirPuntoCadena(nx,ny);
     return;
   }
   if(_vedDibActivo.herramienta==='jugador'){
-    // No es arrastrar: un clic coloca el marcador y se pide el dorsal.
     const numero=prompt('Número de dorsal del jugador:');
     if(numero!==null && numero.trim()!==''){
-      _vedDibActivo.trabajo.push({id:_vedId('d'),tipo:'jugador',x:nx,y:ny,numero:numero.trim().slice(0,3),color:_vedDibActivo.color,t:_vedDibActivo.tiempoT0||0,dur:_vedDibActivo.tiempoDur===undefined?null:_vedDibActivo.tiempoDur});
-      _vedRedibujarOverlayTrabajo();
+      const forma={id:_vedId('d'),tipo:'jugador',x:nx,y:ny,numero:numero.trim().slice(0,3),color:_vedDibActivo.color,t:_vedDibActivo.tiempoT0||0,dur:_vedDibActivo.tiempoDur===undefined?null:_vedDibActivo.tiempoDur};
+      _vedDibActivo.trabajo.push(forma);
+      _vedTerminarFormaRecienCreada(forma);
     }
     return;
   }
@@ -19105,8 +19214,14 @@ function _vedPointerDown(ev){
 }
 function _vedPointerMove(ev){
   if(!_vedDibActivo) return;
-  if(_vedDibActivo.herramienta==='editar'){
-    if(!_vedDibActivo.arrastreForma) return;
+  if(_vedDibActivo.arrastreResize){
+    const {nx,ny}=_vedCoordNormalizada(ev);
+    const forma=_vedDibActivo.trabajo.find(d=>d.id===_vedDibActivo.arrastreResize.id);
+    if(forma) _vedAplicarResize(forma,_vedDibActivo.arrastreResize.indice,nx,ny);
+    _vedRedibujarOverlayTrabajo();
+    return;
+  }
+  if(_vedDibActivo.arrastreForma){
     const {nx,ny}=_vedCoordNormalizada(ev);
     const drag=_vedDibActivo.arrastreForma;
     const forma=_vedDibActivo.trabajo.find(d=>d.id===drag.id);
@@ -19122,10 +19237,8 @@ function _vedPointerMove(ev){
 }
 function _vedPointerUp(ev){
   if(!_vedDibActivo) return;
-  if(_vedDibActivo.herramienta==='editar'){
-    _vedDibActivo.arrastreForma=null;
-    return;
-  }
+  if(_vedDibActivo.arrastreResize){ _vedDibActivo.arrastreResize=null; return; }
+  if(_vedDibActivo.arrastreForma){ _vedDibActivo.arrastreForma=null; return; }
   if(!_vedDibActivo.puntoInicial) return;
   const {nx,ny}=_vedCoordNormalizada(ev);
   const forma=_vedFormaDesdeArrastre(_vedDibActivo.puntoInicial,{nx,ny},_vedDibActivo.herramienta,_vedDibActivo.color);
@@ -19136,6 +19249,8 @@ function _vedPointerUp(ev){
     forma.dur=_vedDibActivo.tiempoDur===undefined?null:_vedDibActivo.tiempoDur;
     if(forma.tipo==='regla') _vedPedirCalibracionRegla(forma);
     _vedDibActivo.trabajo.push(forma);
+    _vedTerminarFormaRecienCreada(forma);
+    return;
   }
   _vedRedibujarOverlayTrabajo();
 }
@@ -19168,10 +19283,11 @@ function _vedTerminarCadenaPuntos(){
   if(!_vedDibActivo || !_vedDibActivo.puntosEnlace) return;
   const minPuntos=_vedDibActivo.herramienta==='areaFormacion'?3:2;
   if(_vedDibActivo.puntosEnlace.length<minPuntos) return;
-  _vedDibActivo.trabajo.push({id:_vedId('d'),tipo:_vedDibActivo.herramienta,puntos:_vedDibActivo.puntosEnlace,color:_vedDibActivo.color,t:_vedDibActivo.tiempoT0||0,dur:_vedDibActivo.tiempoDur===undefined?null:_vedDibActivo.tiempoDur});
+  const forma={id:_vedId('d'),tipo:_vedDibActivo.herramienta,puntos:_vedDibActivo.puntosEnlace,color:_vedDibActivo.color,t:_vedDibActivo.tiempoT0||0,dur:_vedDibActivo.tiempoDur===undefined?null:_vedDibActivo.tiempoDur};
+  _vedDibActivo.trabajo.push(forma);
   _vedDibActivo.puntosEnlace=[];
   document.getElementById('ved-btn-terminar-enlace').style.display='none';
-  _vedRedibujarOverlayTrabajo();
+  _vedTerminarFormaRecienCreada(forma);
 }
 
 // ── EDITAR UNA FORMA YA DIBUJADA (color / mover / eliminar) ─────────
@@ -19183,9 +19299,65 @@ function _vedPuntosClaveForma(d){
   if(d.tipo==='circulo'||d.tipo==='foco') return [{x:d.cx-d.r,y:d.cy-d.r},{x:d.cx+d.r,y:d.cy+d.r}];
   if(d.tipo==='triangulo') return [{x:d.x1,y:d.y1},{x:d.x2,y:d.y2},{x:d.x3,y:d.y3}];
   if(d.tipo==='enlace'||d.tipo==='areaFormacion') return d.puntos||[];
-  if(d.tipo==='texto') return [{x:d.x,y:d.y},{x:d.x+0.1,y:d.y+0.05}];
-  if(d.tipo==='jugador') return [{x:d.x-0.03,y:d.y-0.03},{x:d.x+0.03,y:d.y+0.03}];
+  if(d.tipo==='texto'){ const e=d.escala||1; return [{x:d.x,y:d.y},{x:d.x+0.1*e,y:d.y+0.05*e}]; }
+  if(d.tipo==='jugador'){ const e=d.escala||1; return [{x:d.x-0.03*e,y:d.y-0.03*e},{x:d.x+0.03*e,y:d.y+0.03*e}]; }
   return [{x:d.x1,y:d.y1},{x:d.x2,y:d.y2}]; // linea/flecha/flechaCurva/trayectoria/regla/vision
+}
+// ── TIRADORES DE TAMAÑO — arrastrar para redimensionar una forma ya
+// dibujada, sin tener que borrarla y volver a dibujarla. Cada tipo tiene
+// un único tirador natural (la esquina de un rectángulo, el radio de un
+// círculo, el punto final de una flecha...), salvo "enlace"/"área de
+// formación" que tienen uno POR VÉRTICE (así se puede corregir solo un
+// punto suelto sin mover toda la forma) y "texto"/"jugador", que no tienen
+// medidas propias (w/h/r) y en su lugar usan un multiplicador d.escala
+// sobre su tamaño base de fuente/marcador.
+function _vedPuntosTiradorForma(d){
+  if(d.tipo==='rect'||d.tipo==='zona') return [{x:d.x+d.w,y:d.y+d.h}];
+  if(d.tipo==='circulo'||d.tipo==='foco') return [{x:d.cx+d.r,y:d.cy}];
+  if(d.tipo==='triangulo') return [{x:d.x3,y:d.y3}];
+  if(d.tipo==='enlace'||d.tipo==='areaFormacion') return (d.puntos||[]).map(p=>({x:p.x,y:p.y}));
+  if(d.tipo==='texto'||d.tipo==='jugador'){
+    const escala=d.escala||1;
+    const dist=(d.tipo==='texto'?0.045:0.03)*escala;
+    return [{x:d.x+dist,y:d.y+dist}];
+  }
+  return [{x:d.x2,y:d.y2}]; // linea/flecha/flechaCurva/trayectoria/regla/vision: el propio final
+}
+// ¿Se ha tocado (px,py, en píxeles de canvas) uno de los tiradores de esta
+// forma? Devuelve {indice} (la posición dentro de _vedPuntosTiradorForma,
+// que para enlace/área es el vértice concreto) o null.
+function _vedTiradorTocado(forma,px,py,box){
+  const X=n=>box.ox+n*box.dw, Y=n=>box.oy+n*box.dh;
+  const pts=_vedPuntosTiradorForma(forma);
+  const tol=16;
+  for(let i=0;i<pts.length;i++){
+    if(Math.hypot(px-X(pts[i].x),py-Y(pts[i].y))<=tol) return {indice:i};
+  }
+  return null;
+}
+// Aplica el arrastre de un tirador — (nx,ny) es su nueva posición, en
+// coordenadas normalizadas. "indice" solo se usa para enlace/área (qué
+// vértice mover); el resto de tipos tienen un único tirador.
+function _vedAplicarResize(d,indice,nx,ny){
+  if(d.tipo==='rect'||d.tipo==='zona'){
+    d.w=Math.max(0.01,nx-d.x); d.h=Math.max(0.01,ny-d.y); return;
+  }
+  if(d.tipo==='circulo'||d.tipo==='foco'){
+    d.r=Math.max(0.005,Math.hypot(nx-d.cx,ny-d.cy)); return;
+  }
+  if(d.tipo==='triangulo'){
+    d.x3=nx; d.y3=ny; return;
+  }
+  if(d.tipo==='enlace'||d.tipo==='areaFormacion'){
+    const p=(d.puntos||[])[indice]; if(p){ p.x=nx; p.y=ny; } return;
+  }
+  if(d.tipo==='texto'||d.tipo==='jugador'){
+    const base=(d.tipo==='texto'?0.045:0.03);
+    const dist=Math.hypot(nx-d.x,ny-d.y);
+    d.escala=Math.min(4,Math.max(0.4,dist/(base*Math.SQRT2)));
+    return;
+  }
+  d.x2=nx; d.y2=ny; // linea/flecha/flechaCurva/trayectoria/regla/vision
 }
 // Desplaza TODOS los puntos de una forma por (dx,dy) en coordenadas
 // normalizadas — así "arrastrar para mover" funciona igual sea cual sea
@@ -19266,12 +19438,12 @@ function _vedBuscarFormaEnPunto(px,py,box){
       const dentroDelArea=d.tipo==='areaFormacion' && pts.length>=3 && _vedPuntoEnPoligono(px,py,pts);
       if(cerca||dentroDelArea) return d;
     }else if(d.tipo==='texto'){
-      const tamFuente=Math.max(13,Math.round(box.dw*0.03));
+      const tamFuente=Math.max(13,Math.round(box.dw*0.03*(d.escala||1)));
       const ancho=(d.texto||'').length*tamFuente*0.55;
       const tx=X(d.x),ty=Y(d.y);
       if(px>=tx-4-tol&&px<=tx+ancho+4+tol&&py>=ty-2-tol&&py<=ty+tamFuente+8+tol) return d;
     }else if(d.tipo==='jugador'){
-      const r=Math.max(11,box.dw*0.024);
+      const r=Math.max(11,box.dw*0.024*(d.escala||1));
       if(Math.hypot(px-X(d.x),py-Y(d.y))<=r+tol) return d;
     }else if(d.tipo==='vision'){
       const ox=X(d.x1),oy=Y(d.y1),tx=X(d.x2),ty=Y(d.y2);
@@ -19304,10 +19476,79 @@ function _vedSeleccionarForma(forma){
   }
   panel.style.display='flex';
   panel.querySelectorAll('.ved-color-sw-sel').forEach(b=>b.classList.toggle('on',b.dataset.color===forma.color));
+  // "texto"/"jugador" son las únicas formas con contenido propio editable
+  // (el texto en sí, o el número de dorsal) — se muestra el campo
+  // correspondiente solo para su tipo, y se precarga con su valor actual.
+  const wrapTexto=document.getElementById('ved-sel-texto-wrap');
+  const wrapNumero=document.getElementById('ved-sel-numero-wrap');
+  if(wrapTexto) wrapTexto.style.display=forma.tipo==='texto'?'flex':'none';
+  if(wrapNumero) wrapNumero.style.display=forma.tipo==='jugador'?'flex':'none';
+  if(forma.tipo==='texto'){
+    const inp=document.getElementById('ved-sel-texto-input');
+    if(inp) inp.value=forma.texto||'';
+  }
+  if(forma.tipo==='jugador'){
+    const inp=document.getElementById('ved-sel-numero-input');
+    if(inp) inp.value=forma.numero||'';
+  }
   // Al seleccionar una forma ya dibujada, el panel de tiempo pasa a
   // mostrar/editar SU propia ventana (una forma vieja sin t/dur guardados
   // se trata como "todo el corte", igual que se ve de verdad).
   _vedActualizarPanelTiempoDibujo(forma.t||0,forma.dur===undefined?null:forma.dur);
+}
+// Devuelve la forma actualmente seleccionada dentro del trabajo en curso,
+// o null si no hay ninguna (helper usado por tamaño/texto/número).
+function _vedFormaSeleccionadaActual(){
+  if(!_vedDibActivo||!_vedDibActivo.seleccionId) return null;
+  return _vedDibActivo.trabajo.find(d=>d.id===_vedDibActivo.seleccionId)||null;
+}
+// Cambia el tamaño de la forma seleccionada un paso (factor>1 agranda,
+// factor<1 encoge), escalando su geometría propia alrededor de un centro
+// natural para cada tipo — alternativa rápida (botones) al tirador de
+// arrastre, para cuando se prefiere no arrastrar con precisión.
+function _vedCambiarTamanoSeleccion(factor){
+  const d=_vedFormaSeleccionadaActual();
+  if(!d) return;
+  if(d.tipo==='rect'||d.tipo==='zona'){
+    d.w=Math.max(0.01,d.w*factor); d.h=Math.max(0.01,d.h*factor);
+  }else if(d.tipo==='circulo'||d.tipo==='foco'){
+    d.r=Math.max(0.005,d.r*factor);
+  }else if(d.tipo==='triangulo'){
+    const cx=(d.x1+d.x2+d.x3)/3, cy=(d.y1+d.y2+d.y3)/3;
+    d.x1=cx+(d.x1-cx)*factor; d.y1=cy+(d.y1-cy)*factor;
+    d.x2=cx+(d.x2-cx)*factor; d.y2=cy+(d.y2-cy)*factor;
+    d.x3=cx+(d.x3-cx)*factor; d.y3=cy+(d.y3-cy)*factor;
+  }else if(d.tipo==='enlace'||d.tipo==='areaFormacion'){
+    const pts=d.puntos||[];
+    if(pts.length){
+      const cx=pts.reduce((s,p)=>s+p.x,0)/pts.length, cy=pts.reduce((s,p)=>s+p.y,0)/pts.length;
+      pts.forEach(p=>{ p.x=cx+(p.x-cx)*factor; p.y=cy+(p.y-cy)*factor; });
+    }
+  }else if(d.tipo==='texto'||d.tipo==='jugador'){
+    d.escala=Math.min(4,Math.max(0.4,(d.escala||1)*factor));
+  }else{
+    // linea/flecha/flechaCurva/trayectoria/regla/vision
+    const mx=(d.x1+d.x2)/2, my=(d.y1+d.y2)/2;
+    d.x1=mx+(d.x1-mx)*factor; d.y1=my+(d.y1-my)*factor;
+    d.x2=mx+(d.x2-mx)*factor; d.y2=my+(d.y2-my)*factor;
+  }
+  _vedRedibujarOverlayTrabajo();
+}
+// Edita en el sitio el texto de una forma "texto" seleccionada.
+function _vedCambiarTextoSeleccion(){
+  const d=_vedFormaSeleccionadaActual();
+  if(!d||d.tipo!=='texto') return;
+  const v=document.getElementById('ved-sel-texto-input').value;
+  if(v&&v.trim()) d.texto=v.trim();
+  _vedRedibujarOverlayTrabajo();
+}
+// Edita en el sitio el número de dorsal de una forma "jugador" seleccionada.
+function _vedCambiarNumeroSeleccion(){
+  const d=_vedFormaSeleccionadaActual();
+  if(!d||d.tipo!=='jugador') return;
+  const v=document.getElementById('ved-sel-numero-input').value;
+  d.numero=(v||'').trim().slice(0,3);
+  _vedRedibujarOverlayTrabajo();
 }
 // ── Control de "cuándo se ve" cada forma (aparece en un momento del
 // corte y dura unos segundos, en vez de verse durante todo el corte) ──
@@ -19391,6 +19632,21 @@ function _vedDibujarResaltado(ctx,d,box){
   ctx.save();
   ctx.strokeStyle='#ffd60a'; ctx.lineWidth=2; ctx.setLineDash([6,4]);
   ctx.strokeRect(minX,minY,maxX-minX,maxY-minY);
+  ctx.restore();
+  // Tiradores de redimensionar: un cuadradito blanco con borde oscuro en
+  // cada punto de control de la forma (uno por vértice en enlace/áreaFormación,
+  // uno en el extremo/esquina para el resto), para que el usuario vea
+  // dónde puede arrastrar para cambiar el tamaño.
+  const tiradores=_vedPuntosTiradorForma(d).map(p=>({x:box.ox+p.x*box.dw,y:box.oy+p.y*box.dh}));
+  ctx.save();
+  const lado=11;
+  tiradores.forEach(p=>{
+    ctx.fillStyle='#fff';
+    ctx.strokeStyle='#1a1a1a';
+    ctx.lineWidth=1.5;
+    ctx.fillRect(p.x-lado/2,p.y-lado/2,lado,lado);
+    ctx.strokeRect(p.x-lado/2,p.y-lado/2,lado,lado);
+  });
   ctx.restore();
 }
 function _vedFormaDesdeArrastre(inicio,fin,herramienta,color){
@@ -19481,6 +19737,7 @@ function _vedBorrarTodoDibujo(){
 function _vedSalirModoDibujo(){
   _vedDibActivo=null;
   document.getElementById('ved-toolbar').style.display='none';
+  document.getElementById('ved-herramientas-vacio').style.display='';
   document.getElementById('ved-btn-terminar-enlace').style.display='none';
   document.getElementById('ved-seleccion-forma').style.display='none';
   document.getElementById('ved-tiempo-panel').style.display='none';
