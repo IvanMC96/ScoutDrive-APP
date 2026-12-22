@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title id="page-title">Scoutdrive</title>
-<meta name="app-version" content="2026-12-15-1">
+<meta name="app-version" content="2026-12-22-1">
 
 <!-- ── AUTO-ACTUALIZACIÓN — comprueba si hay una versión más reciente
      publicada (al abrir la app y cada vez que se vuelve a ella tras
@@ -2237,9 +2237,43 @@ body.solo-lectura .ed-panel-form {
     </div>
     <div class="partidos-filters">
       <input type="search" id="ved-buscar" name="ved-buscar" autocomplete="off" placeholder="🔍 Buscar proyecto..." oninput="renderVDB()" style="flex:1;min-width:140px">
+      <button class="btn-add-partido" style="background:var(--lila,#a371f7)" onclick="abrirBuscadorClips()" title="Busca y descarga clips de una misma fase/categoría repartidos entre varios partidos, como una playlist">🔎 Clips por fase (varios partidos)</button>
       <button class="btn-add-partido" onclick="abrirNuevoProyectoVideo()">+ Nuevo proyecto</button>
     </div>
     <div id="ved-grid-wrap"></div>
+  </div>
+</div>
+
+<div class="vista" id="v-edicion-video-buscar" style="flex-direction:column;overflow-y:auto;height:calc(100vh - 52px);height:calc(100dvh - 52px)">
+  <div class="partidos-wrap">
+    <div class="partidos-header">
+      <div>
+        <h2>🔎 Clips por fase, entre partidos</h2>
+        <p style="font-size:11px;color:var(--gris);margin-top:2px">Reúne cortes de la misma categoría o resultado aunque pertenezcan a partidos distintos — como una "playlist" de Metrica/Once Sport, pero sin salir de ScoutDrive. El filtro de equipo muestra clips de partidos en los que juega ese equipo (no separa qué mitad del vídeo es suya).</p>
+      </div>
+      <div class="partidos-stats">
+        <div class="pstat"><div class="pstat-v" id="vbz-stat-clips">0</div><div class="pstat-l">Clips</div></div>
+        <div class="pstat"><div class="pstat-v" id="vbz-stat-partidos" style="color:var(--naranja-cl)">0</div><div class="pstat-l">Partidos</div></div>
+      </div>
+    </div>
+    <div class="partidos-filters">
+      <select id="vbz-equipo" onchange="renderBuscadorClips()" style="min-width:160px"><option value="">Todos los equipos</option></select>
+      <select id="vbz-categoria" onchange="renderBuscadorClips()" style="min-width:170px"><option value="">Todas las categorías</option></select>
+      <select id="vbz-resultado" onchange="renderBuscadorClips()">
+        <option value="">Cualquier resultado</option>
+        <option value="exito">✅ Éxito</option>
+        <option value="fallo">❌ Fallo</option>
+        <option value="neutro">➖ Neutro</option>
+      </select>
+      <input type="search" id="vbz-buscar" name="vbz-buscar" autocomplete="off" placeholder="🔍 Buscar en la etiqueta..." oninput="renderBuscadorClips()" style="flex:1;min-width:140px">
+      <button class="btn b-ghost b-sm" onclick="volverAtras()">← Volver</button>
+    </div>
+    <div id="vbz-resultados"></div>
+    <div id="vbz-barra-seleccion" style="display:none;position:sticky;bottom:0;margin-top:10px;padding:10px 14px;border-radius:10px;background:var(--panel2,rgba(255,255,255,.06));border:1px solid var(--borde,rgba(255,255,255,.1));display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <span id="vbz-seleccion-cuenta" style="font-size:12px;color:var(--gris)">0 clips seleccionados</span>
+      <button class="btn b-azul b-sm" onclick="_vedBuscadorDescargarSeparados()">⬇️ Descargar por separado</button>
+      <button class="btn b-verde b-sm" onclick="_vedBuscadorDescargarJuntos()" title="Un único archivo de vídeo con todos los clips seleccionados pegados uno detrás de otro, en el orden en que aparecen aquí">🎬 Descargar todos juntos (combinado)</button>
+    </div>
   </div>
 </div>
 
@@ -2272,6 +2306,7 @@ body.solo-lectura .ed-panel-form {
       </div>
       <button class="btn b-ghost b-sm" onclick="_vedCapturarFotograma()" title="Descarga una imagen (PNG) del fotograma actual con los dibujos que se vean en este instante">📸 Capturar fotograma</button>
     </div>
+    <p style="font-size:9.5px;color:var(--gris);margin:-4px 0 8px" title="Espacio: play/pausa · ←/→: ±5s · I/O: marcar inicio/fin · Mientras dibujas: 1-9 y 0 eligen herramienta, T/R/J Texto/Regla/Jugador, E Editar forma, Supr borra la forma seleccionada">⌨️ Atajos: Espacio play/pausa · ←/→ ±5s · I/O marca inicio/fin · (dibujando) 1-9/0 herramienta · T/R/J Texto/Regla/Jugador · E Editar · Supr borra</p>
 
     <div class="ved-form-corte">
       <div class="ved-form-row">
@@ -2344,14 +2379,16 @@ body.solo-lectura .ed-panel-form {
       <button class="ved-tool-btn" data-tool="zona" onclick="_vedElegirHerramienta('zona')">▨ Zona</button>
       <button class="ved-tool-btn" data-tool="circulo" onclick="_vedElegirHerramienta('circulo')">○ Círculo</button>
       <button class="ved-tool-btn" data-tool="foco" onclick="_vedElegirHerramienta('foco')">💡 Foco</button>
+      <button class="ved-tool-btn" data-tool="vision" onclick="_vedElegirHerramienta('vision')" title="Arrastra desde un jugador hacia donde mira, para marcar su campo de visión/exploración aproximado">👁️ Cono de visión</button>
       <button class="ved-tool-btn" data-tool="triangulo" onclick="_vedElegirHerramienta('triangulo')">△ Triángulo</button>
       <button class="ved-tool-btn" data-tool="enlace" onclick="_vedElegirHerramienta('enlace')">⛓️ Enlazar jugadores</button>
+      <button class="ved-tool-btn" data-tool="areaFormacion" onclick="_vedElegirHerramienta('areaFormacion')" title="Clica cada vértice (p.ej. la posición de cada jugador de la línea) y pulsa «Terminar área» para rellenarla — para marcar un bloque, una línea de formación o una zona de presión">🟩 Área de formación</button>
       <button class="ved-tool-btn" data-tool="texto" onclick="_vedElegirHerramienta('texto')">🔤 Texto</button>
       <button class="ved-tool-btn" data-tool="regla" onclick="_vedElegirHerramienta('regla')" title="Mide una distancia aproximada sobre el campo — calíbrala la primera vez con una medida real conocida">📏 Regla</button>
       <button class="ved-tool-btn" data-tool="jugador" onclick="_vedElegirHerramienta('jugador')" title="Coloca un marcador con el dorsal de un jugador">🔢 Jugador</button>
       <div class="ved-toolbar-sep"></div>
       <button class="ved-tool-btn" data-tool="editar" onclick="_vedElegirHerramienta('editar')" title="Toca una forma ya dibujada para cambiarle el color, moverla o borrarla">🖱️ Editar forma</button>
-      <button class="btn b-azul b-sm" id="ved-btn-terminar-enlace" style="display:none" onclick="_vedTerminarEnlace()">✓ Terminar enlace</button>
+      <button class="btn b-azul b-sm" id="ved-btn-terminar-enlace" style="display:none" onclick="_vedTerminarCadenaPuntos()">✓ Terminar enlace</button>
       <div class="ved-toolbar-sep"></div>
       <div class="ved-color-sw on" style="background:#f85149" data-color="#f85149" onclick="_vedElegirColor('#f85149',this)"></div>
       <div class="ved-color-sw" style="background:#e3b341" data-color="#e3b341" onclick="_vedElegirColor('#e3b341',this)"></div>
@@ -4841,7 +4878,7 @@ function cerrarBannerAds(){
 }
 
 let currentSection='inicio';
-const VISTAS=['inicio','jugadores-db','jugador-ed','equipos-db','equipo-ed','partidos','goles','edicion-video','edicion-video-ed','scouting','config','admin'];
+const VISTAS=['inicio','jugadores-db','jugador-ed','equipos-db','equipo-ed','partidos','goles','edicion-video','edicion-video-buscar','edicion-video-ed','scouting','config','admin'];
 
 let _navHistory=['inicio'];
 function navTo(sec,_esVolver){
@@ -4884,6 +4921,7 @@ function navTo(sec,_esVolver){
   if(sec==='partidos'){ _recargarPDBConImagenes().then(()=>setTimeout(renderPartidos, 50)); }
   if(sec==='goles'){ _recargarPDBConImagenes().then(()=>setTimeout(initGolesView, 50)); }
   if(sec==='edicion-video'){ renderVDB(); }
+  if(sec==='edicion-video-buscar'){ _vedPoblarFiltrosBuscador(); renderBuscadorClips(); }
   if(sec==='scouting'){ renderScouting(); }
   if(sec==='admin'){ cargarUsuariosAdmin(); cargarAlmacenamientoAdmin(); }
   // Las barras de comparar (jugadores/equipos) viven fuera de sus vistas
@@ -16353,7 +16391,7 @@ function actualizarPanelAdmin() {
   // caduca la prueba) mientras está dentro, se le saca tanto de la lista
   // de proyectos como del editor de un proyecto concreto.
   if (!window._puedeVerVideo && (typeof currentSection !== 'undefined') &&
-      (currentSection === 'edicion-video' || currentSection === 'edicion-video-ed')) {
+      (currentSection === 'edicion-video' || currentSection === 'edicion-video-buscar' || currentSection === 'edicion-video-ed')) {
     navTo('jugadores-db');
   }
 
@@ -18007,6 +18045,195 @@ function _vedGrupoDeCategoria(categoria){
   return _VED_FASES_JUEGO[_VED_FASES_JUEGO.length-1];
 }
 
+// ── BUSCADOR "CLIPS POR FASE, ENTRE PARTIDOS" ──────────────────────
+// Una "playlist" al estilo Metrica/Once Sport: reúne los cortes de TODOS
+// los proyectos de vídeo (no solo el que se tenga abierto) y deja
+// filtrarlos por equipo (vía el partido vinculado al proyecto, pDB),
+// categoría/fase y resultado — sin tener que entrar partido a partido. Ver
+// un clip reutiliza _vedReproducirCorte de siempre (cambiando antes de
+// proyecto si hace falta); descargar reutiliza _vedExportarCortes, que ya
+// sabe combinar cortes de proyectos/vídeos distintos en un solo archivo.
+function _vedTodosLosCortesConContexto(){
+  const out=[];
+  (vDB||[]).forEach(proyecto=>{
+    const partido=proyecto.partidoId?pDB.find(p=>p.id===proyecto.partidoId):null;
+    (proyecto.cortes||[]).forEach(corte=>{ out.push({proyecto,corte,partido}); });
+  });
+  return out;
+}
+// Solo los equipos que de verdad tienen algún clip grabado — así el
+// desplegable no se llena de equipos de la base de datos de partidos que
+// nunca se han llegado a editar en vídeo.
+function _vedEquiposConClips(){
+  const nombres=new Set();
+  _vedTodosLosCortesConContexto().forEach(x=>{
+    if(x.partido){ if(x.partido.local) nombres.add(x.partido.local); if(x.partido.visitante) nombres.add(x.partido.visitante); }
+  });
+  return [...nombres].sort((a,b)=>a.localeCompare(b,'es'));
+}
+function _vedPoblarFiltrosBuscador(){
+  const selEquipo=document.getElementById('vbz-equipo');
+  if(selEquipo){
+    const actual=selEquipo.value;
+    selEquipo.innerHTML='<option value="">Todos los equipos</option>'+_vedEquiposConClips().map(n=>
+      `<option value="${eH(n)}">${eH(n)}</option>`).join('');
+    selEquipo.value=actual;
+  }
+  const selCat=document.getElementById('vbz-categoria');
+  // Las categorías no cambian en caliente (es una lista fija del código),
+  // así que solo hace falta construir este desplegable una vez.
+  if(selCat && !selCat.dataset.poblado){
+    selCat.innerHTML='<option value="">Todas las categorías</option>'+_VED_FASES_JUEGO.map(g=>
+      '<optgroup label="'+eH(g.icono+' '+g.grupo)+'">'+g.categorias.map(c=>
+        `<option value="${eH(c)}">${eH(c)}</option>`).join('')+'</optgroup>').join('');
+    selCat.dataset.poblado='1';
+  }
+}
+let _vedBuscadorSeleccionados=new Set(); // claves "proyectoId|||corteId"
+function _vedClaveBuscador(proyectoId,corteId){ return proyectoId+'|||'+corteId; }
+function renderBuscadorClips(){
+  const wrap=document.getElementById('vbz-resultados'); if(!wrap) return;
+  const equipo=document.getElementById('vbz-equipo')?.value||'';
+  const categoria=document.getElementById('vbz-categoria')?.value||'';
+  const resultado=document.getElementById('vbz-resultado')?.value||'';
+  const q=(document.getElementById('vbz-buscar')?.value||'').trim().toLowerCase();
+
+  const items=_vedTodosLosCortesConContexto().filter(x=>{
+    if(equipo && !(x.partido&&(x.partido.local===equipo||x.partido.visitante===equipo))) return false;
+    if(categoria && x.corte.categoria!==categoria) return false;
+    if(resultado && x.corte.resultado!==resultado) return false;
+    if(q && !(x.corte.etiqueta||'').toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  document.getElementById('vbz-stat-clips').textContent=items.length;
+  document.getElementById('vbz-stat-partidos').textContent=new Set(items.map(x=>x.proyecto.id)).size;
+
+  // Si un filtro deja fuera un clip que estaba marcado, que desaparezca
+  // también de la selección — igual que ya hace la lista de un proyecto.
+  _vedBuscadorSeleccionados=new Set([..._vedBuscadorSeleccionados].filter(k=>
+    items.some(x=>_vedClaveBuscador(x.proyecto.id,x.corte.id)===k)));
+
+  if(!items.length){
+    wrap.innerHTML='<div class="ved-empty">No hay ningún clip que coincida con estos filtros.</div>';
+    _vedActualizarBarraSeleccionBuscador();
+    return;
+  }
+  const porGrupo=new Map();
+  items.forEach(x=>{
+    const g=_vedGrupoDeCategoria(x.corte.categoria).grupo;
+    if(!porGrupo.has(g)) porGrupo.set(g,[]);
+    porGrupo.get(g).push(x);
+  });
+  wrap.innerHTML=_VED_FASES_JUEGO.filter(g=>porGrupo.has(g.grupo)).map(g=>{
+    const lista=porGrupo.get(g.grupo);
+    const filas=lista.map(x=>{
+      const clave=_vedClaveBuscador(x.proyecto.id,x.corte.id);
+      const partidoLbl=x.partido?((x.partido.local||'?')+' vs '+(x.partido.visitante||'?')):(x.proyecto.nombre||'Sin partido vinculado');
+      return `
+      <div class="ved-corte-row">
+        <input type="checkbox" class="ved-corte-check" ${_vedBuscadorSeleccionados.has(clave)?'checked':''} onchange="_vedToggleSeleccionBuscador('${x.proyecto.id}','${x.corte.id}',this.checked)" title="Seleccionar para descargar">
+        <span class="ved-corte-cat" title="Partido">🎬 ${eH(partidoLbl)}</span>
+        <span class="ved-corte-rango">${_vedFormatoTiempo(x.corte.inicio)}–${_vedFormatoTiempo(x.corte.fin)}</span>
+        ${x.corte.categoria?`<span class="ved-corte-cat">${eH(x.corte.categoria)}</span>`:''}
+        ${_vedBadgeResultado(x.corte.resultado)}
+        <span class="ved-corte-etq">${eH(x.corte.etiqueta||'')}</span>
+        <div class="ved-corte-acciones">
+          <button class="btn b-ghost b-sm" onclick="_vedVerDesdeBuscador('${x.proyecto.id}','${x.corte.id}')">▶️ Ver</button>
+          <button class="btn b-azul b-sm" onclick="_vedDescargarUnoDesdeBuscador('${x.proyecto.id}','${x.corte.id}')">⬇️ Descargar</button>
+        </div>
+      </div>`;
+    }).join('');
+    return `
+      <div class="ved-carpeta-hdr" style="display:flex;align-items:center;gap:8px;padding:8px 10px;margin-top:10px;border-radius:8px;background:rgba(255,255,255,.04);border-left:4px solid ${g.color}">
+        <span style="font-size:13px">${g.icono} ${g.grupo}</span>
+        <span style="font-size:10.5px;color:var(--gris)">(${lista.length})</span>
+      </div>
+      ${filas}`;
+  }).join('');
+  _vedActualizarBarraSeleccionBuscador();
+}
+function _vedToggleSeleccionBuscador(proyectoId,corteId,checked){
+  const clave=_vedClaveBuscador(proyectoId,corteId);
+  if(checked) _vedBuscadorSeleccionados.add(clave); else _vedBuscadorSeleccionados.delete(clave);
+  _vedActualizarBarraSeleccionBuscador();
+}
+function _vedActualizarBarraSeleccionBuscador(){
+  const barra=document.getElementById('vbz-barra-seleccion'); if(!barra) return;
+  const n=_vedBuscadorSeleccionados.size;
+  barra.style.display=n?'':'none';
+  const cuenta=document.getElementById('vbz-seleccion-cuenta');
+  if(cuenta) cuenta.textContent=n+' clip'+(n===1?'':'s')+' seleccionado'+(n===1?'':'s');
+}
+function _vedParesSeleccionadosBuscador(){
+  return [..._vedBuscadorSeleccionados].map(clave=>{
+    const i=clave.indexOf('|||');
+    const proyectoId=clave.slice(0,i), corteId=clave.slice(i+3);
+    const proyecto=vDB.find(v=>v.id===proyectoId);
+    const corte=proyecto&&(proyecto.cortes||[]).find(c=>c.id===corteId);
+    return corte?{proyectoId,corte}:null;
+  }).filter(Boolean);
+}
+function abrirBuscadorClips(){
+  _vedBuscadorSeleccionados=new Set();
+  navTo('edicion-video-buscar');
+}
+// "▶️ Ver" desde el buscador: si el clip es de OTRO proyecto del que se
+// tenía abierto antes, primero cambia de proyecto (abrirEditorVideo, que
+// ya hace todo el trabajo de cargar su vídeo) y solo entonces reproduce el
+// corte — hay que esperar a que el <video> tenga metadatos cargados, que
+// pasa en un callback aparte (video.onloadedmetadata) y no al terminar el
+// await de abrirEditorVideo.
+async function _vedVerDesdeBuscador(proyectoId,corteId){
+  await abrirEditorVideo(proyectoId);
+  const video=document.getElementById('ved-video');
+  if(!video) return;
+  if(video.readyState>=1){ _vedReproducirCorte(corteId); }
+  else{ video.addEventListener('loadedmetadata',()=>_vedReproducirCorte(corteId),{once:true}); }
+}
+async function _vedDescargarUnoDesdeBuscador(proyectoId,corteId){
+  const proyecto=vDB.find(v=>v.id===proyectoId);
+  const corte=proyecto&&(proyecto.cortes||[]).find(c=>c.id===corteId);
+  if(!corte){ toast('No se encuentra ese corte',true); return; }
+  if(typeof MediaRecorder==='undefined'){ toast('Este navegador no puede exportar vídeo (falta MediaRecorder)',true); return; }
+  toast('⏳ Generando el vídeo recortado — no cambies de pantalla hasta que termine...');
+  try{
+    const {blob,extension}=await _vedExportarCortes([{proyectoId,corte}]);
+    const nombreBase=(proyecto.nombre||'corte').replace(/[^\w\-]+/g,'_');
+    const nombreCorte=(corte.etiqueta||corte.categoria||'corte').replace(/[^\w\-]+/g,'_')||'corte';
+    _vedDescargarBlob(blob,nombreBase+'_'+nombreCorte+'.'+extension);
+    toast('✅ Vídeo exportado ('+extension.toUpperCase()+') — revisa tus descargas');
+  }catch(e){
+    console.error(e);
+    toast('❌ No se ha podido exportar el vídeo: '+(e&&e.message||e),true);
+  }
+}
+async function _vedBuscadorDescargarSeparados(){
+  const pares=_vedParesSeleccionadosBuscador();
+  if(!pares.length){ toast('Selecciona al menos un clip',true); return; }
+  if(typeof MediaRecorder==='undefined'){ toast('Este navegador no puede exportar vídeo (falta MediaRecorder)',true); return; }
+  for(const par of pares){
+    await _vedDescargarUnoDesdeBuscador(par.proyectoId,par.corte.id);
+    await new Promise(r=>setTimeout(r,400));
+  }
+}
+async function _vedBuscadorDescargarJuntos(){
+  const pares=_vedParesSeleccionadosBuscador();
+  if(!pares.length){ toast('Selecciona al menos un clip',true); return; }
+  if(typeof MediaRecorder==='undefined'){ toast('Este navegador no puede exportar vídeo (falta MediaRecorder)',true); return; }
+  const numPartidos=new Set(pares.map(p=>p.proyectoId)).size;
+  const avisoAudio=numPartidos>1?' — sale SIN AUDIO (el navegador no permite ir cambiando de pista de audio a mitad de un combinado entre partidos distintos)':'';
+  toast('⏳ Generando el vídeo combinado ('+pares.length+' clips de '+numPartidos+' partido'+(numPartidos===1?'':'s')+')'+avisoAudio+' — no cambies de pantalla hasta que termine...');
+  try{
+    const {blob,extension}=await _vedExportarCortes(pares);
+    _vedDescargarBlob(blob,'clips_combinados_'+pares.length+'.'+extension);
+    toast('✅ Vídeo combinado exportado ('+extension.toUpperCase()+')'+(numPartidos>1?' — sin audio':'')+' — revisa tus descargas');
+  }catch(e){
+    console.error(e);
+    toast('❌ No se ha podido exportar el vídeo combinado: '+(e&&e.message||e),true);
+  }
+}
+
 // ── LISTADO DE PROYECTOS ──────────────────────────────────────────
 function renderVDB(){
   document.getElementById('ved-stat-proyectos').textContent=vDB.length;
@@ -18256,6 +18483,48 @@ function _vedBorrarCorte(corteId){
     renderCortesList();
   });
 }
+// ── ATAJOS DE TECLADO — trabajar sin soltar el teclado, al estilo de las
+// herramientas profesionales de análisis (Once Sport, Hudl Sportscode).
+// Solo actúan dentro del editor de un proyecto, y nunca mientras haya un
+// campo de texto/número/desplegable con el foco (para no robarle teclas a
+// "Etiqueta libre", el dorsal de un jugador, etc.) ni con Ctrl/Cmd/Alt
+// pulsados (para no pisar atajos del navegador o del sistema).
+//
+//   Espacio ............ reproducir / pausa
+//   ← / → .............. retroceder / avanzar 5s (como ⏪ 5s / 5s ⏩)
+//   I / O ............... marcar inicio / marcar fin del corte
+//   1-9, 0 .............. elegir herramienta de dibujo, en el mismo orden
+//                         en que aparecen en la barra: 1 Línea, 2 Flecha,
+//                         3 Flecha curva, 4 Trayectoria, 5 Rectángulo,
+//                         6 Zona, 7 Círculo, 8 Foco, 9 Triángulo, 0 Enlazar
+//   T / R / J ........... Texto / Regla / Jugador
+//   E ................... 🖱️ Editar forma
+//   Supr / Retroceso .... borra la forma seleccionada (con Editar forma)
+const _VED_HERRAMIENTAS_NUM=['linea','flecha','flechaCurva','trayectoria','rect','zona','circulo','foco','triangulo','enlace'];
+function _vedTeclaGlobal(ev){
+  if(currentSection!=='edicion-video-ed') return;
+  const el=document.activeElement;
+  if(el && (el.tagName==='INPUT'||el.tagName==='TEXTAREA'||el.tagName==='SELECT'||el.isContentEditable)) return;
+  if(ev.ctrlKey||ev.metaKey||ev.altKey) return;
+  if(ev.key===' '){ ev.preventDefault(); _vedTogglePlay(); return; }
+  if(ev.key==='ArrowLeft'){ ev.preventDefault(); _vedSaltar(-5); return; }
+  if(ev.key==='ArrowRight'){ ev.preventDefault(); _vedSaltar(5); return; }
+  if(ev.key==='i'||ev.key==='I'){ ev.preventDefault(); _vedMarcarInicio(); return; }
+  if(ev.key==='o'||ev.key==='O'){ ev.preventDefault(); _vedMarcarFin(); return; }
+  if(ev.key==='t'||ev.key==='T'){ if(_vedDibActivo){ ev.preventDefault(); _vedElegirHerramienta('texto'); } return; }
+  if(ev.key==='r'||ev.key==='R'){ if(_vedDibActivo){ ev.preventDefault(); _vedElegirHerramienta('regla'); } return; }
+  if(ev.key==='j'||ev.key==='J'){ if(_vedDibActivo){ ev.preventDefault(); _vedElegirHerramienta('jugador'); } return; }
+  if(ev.key==='e'||ev.key==='E'){ if(_vedDibActivo){ ev.preventDefault(); _vedElegirHerramienta('editar'); } return; }
+  if(ev.key==='Delete'||ev.key==='Backspace'){
+    if(_vedDibActivo && _vedDibActivo.seleccionId){ ev.preventDefault(); _vedEliminarFormaSeleccionada(); }
+    return;
+  }
+  if(ev.key>='0'&&ev.key<='9'){
+    const herramienta=_VED_HERRAMIENTAS_NUM[ev.key==='0'?9:(parseInt(ev.key,10)-1)];
+    if(herramienta && _vedDibActivo){ ev.preventDefault(); _vedElegirHerramienta(herramienta); }
+  }
+}
+document.addEventListener('keydown',_vedTeclaGlobal);
 // ── Renombrar/editar la categoría y etiqueta de un corte ya creado ──
 function _vedAbrirEditarCorte(corteId){
   const proyecto=_vedProyectoActual(); const corte=proyecto&&(proyecto.cortes||[]).find(c=>c.id===corteId);
@@ -18446,6 +18715,10 @@ function _vedDistanciaRegla(d){
   const distNorm=Math.hypot(d.x2-d.x1,d.y2-d.y1);
   return (distNorm/cal.distNorm)*cal.metros;
 }
+// Abertura total del "🟡 Cono de visión" = 2×_VED_VISION_MEDIO_ANGULO (60°)
+// — se usa tanto al dibujarlo como al comprobar si un clic cae dentro, así
+// que vive en una sola constante compartida (ver _vedBuscarFormaEnPunto).
+const _VED_VISION_MEDIO_ANGULO=Math.PI/6;
 function _vedDibujarForma(ctx,d,box){
   const X=n=>box.ox+n*box.dw, Y=n=>box.oy+n*box.dh;
   const col=d.color||'#f85149';
@@ -18595,6 +18868,44 @@ function _vedDibujarForma(ctx,d,box){
     ctx.fillRect(tx-4,ty-2,ancho+8,tamFuente+8);
     ctx.fillStyle=col;
     ctx.fillText(d.texto||'',tx,ty);
+  }else if(d.tipo==='vision'){
+    // "Cono de visión" — hacia dónde mira/explora un jugador, con un campo
+    // de visión aproximado (abertura fija, ver _VED_VISION_MEDIO_ANGULO),
+    // al estilo de las herramientas de análisis táctico profesionales.
+    const ox=X(d.x1),oy=Y(d.y1),tx2=X(d.x2),ty2=Y(d.y2);
+    const ang=Math.atan2(ty2-oy,tx2-ox);
+    const radio=Math.max(10,Math.hypot(tx2-ox,ty2-oy));
+    ctx.beginPath();
+    ctx.moveTo(ox,oy);
+    ctx.arc(ox,oy,radio,ang-_VED_VISION_MEDIO_ANGULO,ang+_VED_VISION_MEDIO_ANGULO);
+    ctx.closePath();
+    ctx.fillStyle=_vedColorConAlpha(col,.22);
+    ctx.fill();
+    ctx.lineWidth=Math.max(1.5,box.dw*0.003);
+    ctx.strokeStyle=_vedColorConAlpha(col,.8);
+    ctx.stroke();
+    // Un puntito en el origen, para que se vea claro desde dónde "mira".
+    ctx.beginPath(); ctx.arc(ox,oy,Math.max(3,box.dw*0.006),0,Math.PI*2); ctx.fillStyle=col; ctx.fill();
+  }else if(d.tipo==='areaFormacion'){
+    // "Área de formación" — zona rellena que cubre varias posiciones (una
+    // línea de equipo, un bloque defensivo, el espacio entre jugadores),
+    // al estilo del "player formation area" de las apps de análisis
+    // profesionales. Como "enlace" pero cerrado y relleno en vez de solo
+    // conectado con líneas abiertas.
+    const pts=(d.puntos||[]).map(p=>({x:X(p.x),y:Y(p.y)}));
+    if(pts.length>=2){
+      ctx.beginPath();
+      pts.forEach((p,i)=>{ if(i===0) ctx.moveTo(p.x,p.y); else ctx.lineTo(p.x,p.y); });
+      if(pts.length>=3){
+        ctx.closePath();
+        ctx.fillStyle=_vedColorConAlpha(col,.22);
+        ctx.fill();
+      }
+      ctx.lineWidth=Math.max(2,box.dw*0.0035);
+      ctx.stroke();
+    }
+    const radioPunto=Math.max(4,box.dw*0.01);
+    pts.forEach(p=>{ ctx.beginPath();ctx.arc(p.x,p.y,radioPunto,0,Math.PI*2);ctx.fillStyle=col;ctx.fill(); });
   }
   ctx.restore();
 }
@@ -18706,10 +19017,13 @@ function _vedAbrirDibujo(corteId){
 function _vedElegirHerramienta(t){
   if(!_vedDibActivo) return;
   _vedDibActivo.herramienta=t;
-  // Cambiar de herramienta durante un enlace a medio hacer lo descarta —
-  // evita dejar "colgado" un enlace a medias si el usuario se arrepiente.
+  // Cambiar de herramienta durante un enlace/área a medio hacer lo
+  // descarta — evita dejar "colgada" una cadena de puntos a medias si el
+  // usuario se arrepiente o cambia de idea.
   _vedDibActivo.puntosEnlace=[];
-  document.getElementById('ved-btn-terminar-enlace').style.display='none';
+  const btnTerminar=document.getElementById('ved-btn-terminar-enlace');
+  btnTerminar.style.display='none';
+  btnTerminar.textContent=(t==='areaFormacion')?'✓ Terminar área':'✓ Terminar enlace';
   document.querySelectorAll('.ved-tool-btn').forEach(b=>b.classList.toggle('on',b.dataset.tool===t));
   // Cambiar de herramienta deselecciona cualquier forma que se estuviera
   // editando con "🖱️ Editar forma".
@@ -18766,12 +19080,16 @@ function _vedPointerDown(ev){
     }
     return;
   }
-  if(_vedDibActivo.herramienta==='enlace'){
-    // No es arrastrar: cada clic añade un vértice (un "jugador") a la
-    // cadena — se cierra con el botón "✓ Terminar enlace" de la barra.
+  if(_vedDibActivo.herramienta==='enlace'||_vedDibActivo.herramienta==='areaFormacion'){
+    // No es arrastrar: cada clic añade un vértice (un "jugador" en el
+    // enlace, una esquina del área en la formación) a la cadena — se
+    // cierra con el botón "✓ Terminar..." de la barra. El área necesita al
+    // menos 3 puntos para tener una superficie real que rellenar; el
+    // enlace, con 2 ya tiene sentido (una simple conexión entre dos).
     _vedDibActivo.puntosEnlace.push({x:nx,y:ny});
-    document.getElementById('ved-btn-terminar-enlace').style.display=_vedDibActivo.puntosEnlace.length>=2?'':'none';
-    _vedRedibujarOverlayTrabajo({tipo:'enlace',puntos:_vedDibActivo.puntosEnlace,color:_vedDibActivo.color});
+    const minPuntos=_vedDibActivo.herramienta==='areaFormacion'?3:2;
+    document.getElementById('ved-btn-terminar-enlace').style.display=_vedDibActivo.puntosEnlace.length>=minPuntos?'':'none';
+    _vedRedibujarOverlayTrabajo({tipo:_vedDibActivo.herramienta,puntos:_vedDibActivo.puntosEnlace,color:_vedDibActivo.color});
     return;
   }
   if(_vedDibActivo.herramienta==='jugador'){
@@ -18840,9 +19158,17 @@ function _vedPedirCalibracionRegla(forma){
   saveVDB();
   toast('📏 Regla calibrada: '+metros+' m — todas las reglas de este proyecto ya muestran la distancia aproximada');
 }
-function _vedTerminarEnlace(){
-  if(!_vedDibActivo || !_vedDibActivo.puntosEnlace || _vedDibActivo.puntosEnlace.length<2) return;
-  _vedDibActivo.trabajo.push({id:_vedId('d'),tipo:'enlace',puntos:_vedDibActivo.puntosEnlace,color:_vedDibActivo.color,t:_vedDibActivo.tiempoT0||0,dur:_vedDibActivo.tiempoDur===undefined?null:_vedDibActivo.tiempoDur});
+// Cierra la cadena de puntos que se esté construyendo a clic a clic —
+// "⛓️ Enlazar jugadores" (línea abierta) o "🟩 Área de formación" (polígono
+// relleno): ambas comparten el mismo mecanismo de acumular puntos en
+// _vedDibActivo.puntosEnlace, solo cambia el tipo de forma que se guarda
+// (y el mínimo de puntos: 2 para un enlace, 3 para que un área tenga
+// superficie real).
+function _vedTerminarCadenaPuntos(){
+  if(!_vedDibActivo || !_vedDibActivo.puntosEnlace) return;
+  const minPuntos=_vedDibActivo.herramienta==='areaFormacion'?3:2;
+  if(_vedDibActivo.puntosEnlace.length<minPuntos) return;
+  _vedDibActivo.trabajo.push({id:_vedId('d'),tipo:_vedDibActivo.herramienta,puntos:_vedDibActivo.puntosEnlace,color:_vedDibActivo.color,t:_vedDibActivo.tiempoT0||0,dur:_vedDibActivo.tiempoDur===undefined?null:_vedDibActivo.tiempoDur});
   _vedDibActivo.puntosEnlace=[];
   document.getElementById('ved-btn-terminar-enlace').style.display='none';
   _vedRedibujarOverlayTrabajo();
@@ -18856,10 +19182,10 @@ function _vedPuntosClaveForma(d){
   if(d.tipo==='rect'||d.tipo==='zona') return [{x:d.x,y:d.y},{x:d.x+d.w,y:d.y+d.h}];
   if(d.tipo==='circulo'||d.tipo==='foco') return [{x:d.cx-d.r,y:d.cy-d.r},{x:d.cx+d.r,y:d.cy+d.r}];
   if(d.tipo==='triangulo') return [{x:d.x1,y:d.y1},{x:d.x2,y:d.y2},{x:d.x3,y:d.y3}];
-  if(d.tipo==='enlace') return d.puntos||[];
+  if(d.tipo==='enlace'||d.tipo==='areaFormacion') return d.puntos||[];
   if(d.tipo==='texto') return [{x:d.x,y:d.y},{x:d.x+0.1,y:d.y+0.05}];
   if(d.tipo==='jugador') return [{x:d.x-0.03,y:d.y-0.03},{x:d.x+0.03,y:d.y+0.03}];
-  return [{x:d.x1,y:d.y1},{x:d.x2,y:d.y2}]; // linea/flecha/flechaCurva/trayectoria/regla
+  return [{x:d.x1,y:d.y1},{x:d.x2,y:d.y2}]; // linea/flecha/flechaCurva/trayectoria/regla/vision
 }
 // Desplaza TODOS los puntos de una forma por (dx,dy) en coordenadas
 // normalizadas — así "arrastrar para mover" funciona igual sea cual sea
@@ -18868,10 +19194,10 @@ function _vedTrasladarForma(d,dx,dy){
   if(d.tipo==='rect'||d.tipo==='zona'){ d.x+=dx; d.y+=dy; return; }
   if(d.tipo==='circulo'||d.tipo==='foco'){ d.cx+=dx; d.cy+=dy; return; }
   if(d.tipo==='triangulo'){ d.x1+=dx;d.y1+=dy;d.x2+=dx;d.y2+=dy;d.x3+=dx;d.y3+=dy; return; }
-  if(d.tipo==='enlace'){ (d.puntos||[]).forEach(p=>{p.x+=dx;p.y+=dy;}); return; }
+  if(d.tipo==='enlace'||d.tipo==='areaFormacion'){ (d.puntos||[]).forEach(p=>{p.x+=dx;p.y+=dy;}); return; }
   if(d.tipo==='texto'){ d.x+=dx; d.y+=dy; return; }
   if(d.tipo==='jugador'){ d.x+=dx; d.y+=dy; return; }
-  d.x1+=dx; d.y1+=dy; d.x2+=dx; d.y2+=dy; // linea/flecha/flechaCurva/trayectoria/regla
+  d.x1+=dx; d.y1+=dy; d.x2+=dx; d.y2+=dy; // linea/flecha/flechaCurva/trayectoria/regla/vision
 }
 // Distancia de un punto (px,py) a un segmento — para el test de acierto
 // sobre líneas/flechas/trayectorias/el contorno de un enlace.
@@ -18880,6 +19206,18 @@ function _vedDistanciaPuntoSegmento(px,py,x1,y1,x2,y2){
   let t=len2?((px-x1)*dx+(py-y1)*dy)/len2:0;
   t=Math.max(0,Math.min(1,t));
   return Math.hypot(px-(x1+t*dx),py-(y1+t*dy));
+}
+// ¿Está el punto (px,py) dentro del polígono "pts" (en píxeles)? — ray
+// casting clásico, para poder "coger" un área de formación tocando dentro
+// de ella, no solo cerca del borde. No asume el polígono convexo.
+function _vedPuntoEnPoligono(px,py,pts){
+  let dentro=false;
+  for(let i=0,j=pts.length-1;i<pts.length;j=i++){
+    const xi=pts[i].x,yi=pts[i].y,xj=pts[j].x,yj=pts[j].y;
+    const interseca=((yi>py)!==(yj>py)) && (px<(xj-xi)*(py-yi)/(yj-yi)+xi);
+    if(interseca) dentro=!dentro;
+  }
+  return dentro;
 }
 // ¿Hay una forma bajo el punto (px,py), en píxeles de canvas? Recorre el
 // array de trabajo de atrás hacia adelante (la última dibujada, encima)
@@ -18919,11 +19257,14 @@ function _vedBuscarFormaEnPunto(px,py,box){
         ||_vedDistanciaPuntoSegmento(px,py,x2,y2,x3,y3)<=tol
         ||_vedDistanciaPuntoSegmento(px,py,x3,y3,x1,y1)<=tol;
       if(dentro||cercaBorde) return d;
-    }else if(d.tipo==='enlace'){
+    }else if(d.tipo==='enlace'||d.tipo==='areaFormacion'){
       const pts=(d.puntos||[]).map(p=>({x:X(p.x),y:Y(p.y)}));
       const cerca=pts.some(p=>Math.hypot(px-p.x,py-p.y)<=tol+6)
         || pts.some((p,k)=>k<pts.length-1 && _vedDistanciaPuntoSegmento(px,py,p.x,p.y,pts[k+1].x,pts[k+1].y)<=tol);
-      if(cerca) return d;
+      // El área de formación, al estar rellena, también se puede "coger"
+      // tocando dentro de ella, no solo cerca del borde/vértices.
+      const dentroDelArea=d.tipo==='areaFormacion' && pts.length>=3 && _vedPuntoEnPoligono(px,py,pts);
+      if(cerca||dentroDelArea) return d;
     }else if(d.tipo==='texto'){
       const tamFuente=Math.max(13,Math.round(box.dw*0.03));
       const ancho=(d.texto||'').length*tamFuente*0.55;
@@ -18932,6 +19273,17 @@ function _vedBuscarFormaEnPunto(px,py,box){
     }else if(d.tipo==='jugador'){
       const r=Math.max(11,box.dw*0.024);
       if(Math.hypot(px-X(d.x),py-Y(d.y))<=r+tol) return d;
+    }else if(d.tipo==='vision'){
+      const ox=X(d.x1),oy=Y(d.y1),tx=X(d.x2),ty=Y(d.y2);
+      const radio=Math.max(10,Math.hypot(tx-ox,ty-oy));
+      const distOrigen=Math.hypot(px-ox,py-oy);
+      if(distOrigen<=radio+tol){
+        const angForma=Math.atan2(ty-oy,tx-ox);
+        const angPunto=Math.atan2(py-oy,px-ox);
+        let diff=Math.abs(angForma-angPunto);
+        if(diff>Math.PI) diff=2*Math.PI-diff;
+        if(diff<=_VED_VISION_MEDIO_ANGULO+0.08) return d;
+      }
     }
   }
   return null;
@@ -19070,6 +19422,12 @@ function _vedFormaDesdeArrastre(inicio,fin,herramienta,color){
     const dx=fin.nx-inicio.nx, dy=fin.ny-inicio.ny;
     return {tipo:'foco',cx:inicio.nx,cy:inicio.ny,r:Math.sqrt(dx*dx+dy*dy),color};
   }
+  if(herramienta==='vision'){
+    // Origen = donde se empieza a arrastrar (el jugador); el punto donde se
+    // suelta marca hacia dónde mira y lo largo que llega su campo de
+    // visión — igual de intuitivo que dibujar una flecha.
+    return {tipo:'vision',x1:inicio.nx,y1:inicio.ny,x2:fin.nx,y2:fin.ny,color};
+  }
   if(herramienta==='triangulo'){
     // Base del arrastre + vértice superior centrado — un triángulo
     // isósceles sencillo, suficiente para señalar apoyos/triángulos.
@@ -19097,13 +19455,14 @@ function _vedRedibujarOverlayTrabajo(formaEnCurso){
 }
 function _vedDeshacerDibujo(){
   if(!_vedDibActivo) return;
-  // Si hay un enlace a medio construir, "deshacer" quita su último punto
-  // en vez de borrar la última forma ya cerrada — es lo que se espera al
-  // estar todavía colocando jugadores.
-  if(_vedDibActivo.herramienta==='enlace' && _vedDibActivo.puntosEnlace && _vedDibActivo.puntosEnlace.length){
+  // Si hay un enlace o un área a medio construir, "deshacer" quita su
+  // último punto en vez de borrar la última forma ya cerrada — es lo que
+  // se espera al estar todavía colocando vértices.
+  if((_vedDibActivo.herramienta==='enlace'||_vedDibActivo.herramienta==='areaFormacion') && _vedDibActivo.puntosEnlace && _vedDibActivo.puntosEnlace.length){
     _vedDibActivo.puntosEnlace.pop();
-    document.getElementById('ved-btn-terminar-enlace').style.display=_vedDibActivo.puntosEnlace.length>=2?'':'none';
-    _vedRedibujarOverlayTrabajo(_vedDibActivo.puntosEnlace.length?{tipo:'enlace',puntos:_vedDibActivo.puntosEnlace,color:_vedDibActivo.color}:null);
+    const minPuntos=_vedDibActivo.herramienta==='areaFormacion'?3:2;
+    document.getElementById('ved-btn-terminar-enlace').style.display=_vedDibActivo.puntosEnlace.length>=minPuntos?'':'none';
+    _vedRedibujarOverlayTrabajo(_vedDibActivo.puntosEnlace.length?{tipo:_vedDibActivo.herramienta,puntos:_vedDibActivo.puntosEnlace,color:_vedDibActivo.color}:null);
     return;
   }
   _vedDibActivo.trabajo.pop();
@@ -19144,10 +19503,11 @@ function _vedGuardarDibujo(){
 }
 
 // ── EXPORTAR (vídeo + dibujos "quemados" dentro, descargable) ─────
-// Motor único compartido por los 3 botones de descarga (un corte suelto,
-// varios por separado, varios combinados en un solo vídeo): reproduce en
-// orden la lista de cortes que se le pase —en SU propio orden, no el
-// cronológico del vídeo original— sobre un único <video>/<canvas>, y lo
+// Motor único compartido por los botones de descarga (un corte suelto,
+// varios por separado, varios combinados en un solo vídeo, e incluso
+// varios combinados de PARTIDOS DISTINTOS desde el buscador "Clips por
+// categoría entre partidos"): reproduce en orden la lista de cortes que se
+// le pase —en SU propio orden, no el cronológico del vídeo original— y lo
 // graba todo con una sola sesión de MediaRecorder sin cortarla entre
 // cortes. Así "varios juntos" es, de verdad, un solo archivo de vídeo con
 // los tramos pegados uno detrás de otro, cada uno con sus propios dibujos.
@@ -19165,30 +19525,78 @@ function _vedDescargarBlob(blob,nombreArchivo){
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
-async function _vedExportarCortes(cortesOrdenados){
-  const proyecto=_vedProyectoActual();
-  if(!proyecto||!cortesOrdenados||!cortesOrdenados.length) throw new Error('Nada que exportar');
-  const blobOriginal=await _idbLeerVideoEdicion(proyecto.id);
-  if(!blobOriginal) throw new Error('No se encuentra el vídeo original guardado');
+// items acepta dos formatos, para no duplicar este motor:
+//   - cortes "a secas" (comportamiento de siempre: todos del proyecto
+//     actualmente abierto, _vedProyectoActual())
+//   - pares {proyectoId, corte} (buscador entre partidos: cada corte puede
+//     pertenecer a un proyecto/vídeo distinto)
+// El tamaño del canvas de grabación se fija con el primer vídeo que se
+// carga, y cualquier otro vídeo de otra resolución se encaja dentro con
+// letterbox (_vedLetterbox) — así un combinado puede mezclar clips de
+// partidos grabados con cámaras distintas sin tener que redimensionar el
+// canvas (y por tanto la grabación) a medio vídeo.
+// OJO con el audio: solo se incluye cuando TODOS los cortes pedidos son
+// del mismo proyecto/vídeo (un corte suelto, varios juntos del mismo
+// partido — el caso de toda la vida). Un combinado que mezcla partidos de
+// verdad distintos sale SIN audio a propósito: se probó a ir cambiando la
+// pista de audio del MediaStream a mitad de grabación (quitar la del vídeo
+// anterior, añadir la del nuevo) y, en la práctica, eso hace que el
+// MediaRecorder dé la grabación por terminada sin avisar en cuanto cambia
+// de pista — el archivo se queda cortado a la mitad sin ningún error que
+// lo delate. Mejor un combinado mudo pero completo que uno "completo" que
+// en realidad se corta en el primer cambio de partido.
+async function _vedExportarCortes(items){
+  if(!items||!items.length) throw new Error('Nada que exportar');
+  const proyectoActual=_vedProyectoActual();
+  const pares=items.map(it=>(it&&it.corte)?{proyectoId:it.proyectoId,corte:it.corte}:{proyectoId:proyectoActual&&proyectoActual.id,corte:it});
+  if(pares.some(p=>!p.proyectoId||!p.corte)) throw new Error('Nada que exportar');
 
-  const url=URL.createObjectURL(blobOriginal);
-  const vid=document.createElement('video');
-  vid.src=url; vid.muted=false; vid.playsInline=true;
+  // Vídeos ya cargados por id de proyecto, para no releer el mismo blob de
+  // IndexedDB más de una vez si hay varios cortes seguidos del mismo
+  // partido (lo normal, incluso combinando partidos distintos).
+  const cargados=new Map();
+  async function cargarVideo(proyectoId){
+    if(cargados.has(proyectoId)) return cargados.get(proyectoId);
+    const blob=await _idbLeerVideoEdicion(proyectoId);
+    if(!blob) throw new Error('No se encuentra el vídeo original guardado de uno de los partidos');
+    const url=URL.createObjectURL(blob);
+    const vid=document.createElement('video');
+    vid.src=url; vid.muted=false; vid.playsInline=true;
+    await new Promise((resolve,reject)=>{ vid.onloadedmetadata=resolve; vid.onerror=()=>reject(new Error('No se ha podido leer uno de los vídeos')); });
+    const entry={video:vid,url,vw:vid.videoWidth||1280,vh:vid.videoHeight||720};
+    cargados.set(proyectoId,entry);
+    return entry;
+  }
+
   try{
-    await new Promise((resolve,reject)=>{ vid.onloadedmetadata=resolve; vid.onerror=()=>reject(new Error('No se ha podido leer el vídeo')); });
-    const vw=vid.videoWidth||1280, vh=vid.videoHeight||720;
+    const primero=await cargarVideo(pares[0].proyectoId);
     const canvas=document.createElement('canvas');
-    canvas.width=vw; canvas.height=vh;
+    canvas.width=primero.vw; canvas.height=primero.vh;
     const ctx=canvas.getContext('2d');
-    const box={dw:vw,dh:vh,ox:0,oy:0}; // exportación: resolución nativa, sin letterbox
 
+    // El audio solo se incluye cuando TODOS los cortes son del mismo
+    // proyecto/vídeo (el caso de siempre: un corte suelto, o varios juntos
+    // del mismo partido) — ahí se coge una única pista de audio al
+    // principio y no hace falta volver a tocarla. Cuando el combinado
+    // mezcla DE VERDAD varios partidos (vídeos/blobs distintos), no se
+    // puede ir cambiando la pista de audio del MediaStream a mitad de la
+    // grabación: en la práctica, quitar/añadir una pista de audio en el
+    // stream que está grabando un MediaRecorder hace que algunos
+    // navegadores (Chrome incluido) den la grabación por terminada sin
+    // avisar, dejando el archivo cortado a la mitad. Así que, para ese
+    // caso, se graba sin audio — mejor un combinado mudo pero completo que
+    // uno "completo" que en realidad se corta en el primer cambio de
+    // partido.
+    const soloUnProyecto=new Set(pares.map(p=>p.proyectoId)).size===1;
     const canvasStream=canvas.captureStream(30);
     let mezcla=canvasStream;
-    try{
-      const streamConAudio=vid.captureStream?vid.captureStream():(vid.mozCaptureStream?vid.mozCaptureStream():null);
-      const pistasAudio=streamConAudio?streamConAudio.getAudioTracks():[];
-      if(pistasAudio.length) mezcla=new MediaStream([...canvasStream.getVideoTracks(),...pistasAudio]);
-    }catch(e){ console.warn('No se ha podido incluir el audio en la exportación:',e); }
+    if(soloUnProyecto){
+      try{
+        const streamConAudio=primero.video.captureStream?primero.video.captureStream():(primero.video.mozCaptureStream?primero.video.mozCaptureStream():null);
+        const pistasAudio=streamConAudio?streamConAudio.getAudioTracks():[];
+        if(pistasAudio.length) mezcla=new MediaStream([...canvasStream.getVideoTracks(),...pistasAudio]);
+      }catch(e){ console.warn('No se ha podido incluir el audio en la exportación:',e); }
+    }
 
     const mime=_VED_CANDIDATOS_MIME.find(m=>MediaRecorder.isTypeSupported(m));
     if(!mime) throw new Error('Este navegador no soporta grabar vídeo');
@@ -19198,12 +19606,14 @@ async function _vedExportarCortes(cortesOrdenados){
     const chunks=[];
     rec.ondataavailable=e=>{ if(e.data&&e.data.size) chunks.push(e.data); };
 
-    let rafId=null, dibujosActuales=[], corteInicioActual=0;
+    let rafId=null, dibujosActuales=[], corteInicioActual=0, videoActivo=primero.video;
+    let boxActivo={dw:canvas.width,dh:canvas.height,ox:0,oy:0};
     function pintarFrame(){
-      ctx.drawImage(vid,0,0,vw,vh);
-      const tRel=vid.currentTime-corteInicioActual;
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      ctx.drawImage(videoActivo,boxActivo.ox,boxActivo.oy,boxActivo.dw,boxActivo.dh);
+      const tRel=videoActivo.currentTime-corteInicioActual;
       _vedDibujosVisiblesEn(dibujosActuales,tRel).forEach(d=>{
-        try{ _vedDibujarForma(ctx,d,box); }
+        try{ _vedDibujarForma(ctx,d,boxActivo); }
         catch(e){ console.warn('Error dibujando una forma durante la exportación, se omite:',e); }
       });
       rafId=requestAnimationFrame(pintarFrame);
@@ -19213,31 +19623,35 @@ async function _vedExportarCortes(cortesOrdenados){
     // llegan a disparar ese evento y la promesa se quedaría colgada para
     // siempre (justo lo que pasa al pasar de un corte al siguiente si por
     // casualidad empiezan en el mismo punto).
-    function irA(t){
+    function irA(video,t){
       return new Promise((resolve,reject)=>{
-        if(Math.abs(vid.currentTime-t)<0.08){ resolve(); return; }
-        vid.onseeked=()=>{ vid.onseeked=null; resolve(); };
-        vid.onerror=()=>reject(new Error('Error leyendo el vídeo'));
-        vid.currentTime=t;
+        if(Math.abs(video.currentTime-t)<0.08){ resolve(); return; }
+        video.onseeked=()=>{ video.onseeked=null; resolve(); };
+        video.onerror=()=>reject(new Error('Error leyendo el vídeo'));
+        video.currentTime=t;
       });
     }
-    function reproducirHasta(fin){
+    function reproducirHasta(video,fin){
       return new Promise((resolve,reject)=>{
-        vid.play().catch(reject);
+        video.play().catch(reject);
         const comprobar=setInterval(()=>{
-          if(vid.currentTime>=fin||vid.ended){ clearInterval(comprobar); vid.pause(); resolve(); }
+          if(video.currentTime>=fin||video.ended){ clearInterval(comprobar); video.pause(); resolve(); }
         },60);
       });
     }
 
-    await irA(cortesOrdenados[0].inicio);
+    await irA(primero.video,pares[0].corte.inicio);
     rec.start(250);
     pintarFrame();
-    for(const corte of cortesOrdenados){
-      dibujosActuales=corte.dibujos||[];
-      corteInicioActual=corte.inicio;
-      await irA(corte.inicio);
-      await reproducirHasta(corte.fin);
+    for(const par of pares){
+      const entry=await cargarVideo(par.proyectoId);
+      if(videoActivo!==entry.video) videoActivo.pause();
+      videoActivo=entry.video;
+      boxActivo=_vedLetterbox(canvas.width,canvas.height,entry.vw,entry.vh);
+      dibujosActuales=par.corte.dibujos||[];
+      corteInicioActual=par.corte.inicio;
+      await irA(videoActivo,par.corte.inicio);
+      await reproducirHasta(videoActivo,par.corte.fin);
     }
     if(rafId) cancelAnimationFrame(rafId);
     const blobSalida=await new Promise(resolve=>{
@@ -19246,7 +19660,7 @@ async function _vedExportarCortes(cortesOrdenados){
     });
     return {blob:blobSalida,extension};
   }finally{
-    URL.revokeObjectURL(url);
+    cargados.forEach(entry=>{ try{ entry.video.pause(); URL.revokeObjectURL(entry.url); }catch(e){} });
   }
 }
 
