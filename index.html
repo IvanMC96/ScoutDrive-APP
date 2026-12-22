@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title id="page-title">Scoutdrive</title>
-<meta name="app-version" content="2026-12-22-3">
+<meta name="app-version" content="2026-12-22-5">
 
 <!-- ── AUTO-ACTUALIZACIÓN — comprueba si hay una versión más reciente
      publicada (al abrir la app y cada vez que se vuelve a ella tras
@@ -1364,9 +1364,18 @@ body.solo-lectura .ed-panel-form {
    pantallas estrechas (móvil/vertical) todo se apila en una sola columna,
    con el vídeo siempre arriba del todo (ver "order" más abajo).*/
 .ved-ed-cols{display:grid;grid-template-columns:minmax(260px,320px) minmax(420px,1fr) minmax(270px,350px);gap:16px;align-items:start;}
+.ved-ed-cols.ved-cortes-plegada{grid-template-columns:minmax(420px,1fr) minmax(270px,350px);}
+.ved-ed-cols.ved-cortes-plegada .ved-ed-col-cortes{display:none;}
 .ved-ed-col-video{display:flex;flex-direction:column;gap:10px;min-width:0;}
 .ved-ed-col-cortes{position:sticky;top:10px;display:flex;flex-direction:column;gap:8px;min-width:0;max-height:calc(100vh - 20px);overflow-y:auto;}
 .ved-ed-col-herramientas{position:sticky;top:10px;display:flex;flex-direction:column;gap:8px;min-width:0;max-height:calc(100vh - 20px);overflow-y:auto;}
+/* Barra de scroll visible (no solo al pasar el ratón) para que quede claro
+   que estas columnas suben y bajan cuando hay muchos cortes/herramientas —
+   pedido explícitamente ("que haya una barra para subir y bajar"). */
+.ved-ed-col-cortes,.ved-ed-col-herramientas{scrollbar-width:thin;scrollbar-color:var(--border2) transparent;}
+.ved-ed-col-cortes::-webkit-scrollbar,.ved-ed-col-herramientas::-webkit-scrollbar{width:8px;}
+.ved-ed-col-cortes::-webkit-scrollbar-track,.ved-ed-col-herramientas::-webkit-scrollbar-track{background:transparent;}
+.ved-ed-col-cortes::-webkit-scrollbar-thumb,.ved-ed-col-herramientas::-webkit-scrollbar-thumb{background-color:var(--border2);border-radius:4px;}
 .ved-herramientas-vacio{background:var(--bg2);border:1px dashed var(--border);border-radius:9px;
   padding:22px 16px;text-align:center;color:var(--gris);font-size:11.5px;line-height:1.5;}
 .ved-ed-abajo{margin-top:2px;}
@@ -1377,7 +1386,7 @@ body.solo-lectura .ed-panel-form {
 }
 .ved-ed-hdr{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;}
 .ved-ed-tit{font-size:17px;font-weight:800;}
-.ved-player-wrap{position:relative;width:100%;background:#000;border-radius:10px;overflow:hidden;
+.ved-player-wrap{position:relative;width:100%;background:#000;border-radius:10px;overflow:hidden;touch-action:manipulation;
   aspect-ratio:16/9;}
 .ved-player-wrap video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;}
 .ved-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;touch-action:none;}
@@ -1408,6 +1417,10 @@ body.solo-lectura .ed-panel-form {
 .ved-corte-orden button:hover{color:var(--blanco);border-color:var(--azul);}
 .ved-corte-orden button:disabled{opacity:.3;cursor:default;}
 .ved-corte-check{width:16px;height:16px;flex-shrink:0;accent-color:var(--azul-dk);cursor:pointer;}
+.ved-corte-asa{cursor:grab;color:var(--gris);font-size:14px;padding:0 2px;flex-shrink:0;touch-action:none;user-select:none;}
+.ved-corte-asa:active{cursor:grabbing;}
+.ved-corte-arrastrando{opacity:.4;}
+.ved-corte-row[data-corte-id]{transition:opacity .12s;}
 .ved-seleccion-bar{position:sticky;bottom:0;background:var(--bg2);border:1px solid var(--azul-dk);
   border-radius:9px;padding:9px 12px;margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;
   box-shadow:0 4px 18px rgba(0,0,0,.4);}
@@ -2304,14 +2317,15 @@ body.solo-lectura .ed-panel-form {
         <div class="ved-ed-tit" id="ved-ed-nombre">—</div>
         <p style="font-size:10.5px;color:var(--gris);margin-top:2px" id="ved-ed-sub"></p>
       </div>
+      <button class="btn b-ghost b-sm" id="ved-btn-toggle-cortes" onclick="_vedToggleColumnaCortes()" title="Plegar/mostrar la columna de cortes para que el vídeo se vea más grande">👈 Plegar cortes</button>
       <button class="btn b-rojo b-sm" onclick="borrarProyectoVideoActual()">🗑 Eliminar proyecto</button>
     </div>
 
-    <div class="ved-ed-cols">
+    <div class="ved-ed-cols" id="ved-ed-cols">
     <div class="ved-ed-col-cortes">
     <div>
       <div class="inicio-card-tit" style="font-size:13px;margin-bottom:2px">🎞️ Cortes de este vídeo — organizados por fase del juego</div>
-      <p style="font-size:9.5px;color:var(--gris);margin-bottom:8px">Cada corte se archiva solo en la carpeta de su fase, según la categoría que le pongas. Toca el título de una carpeta para plegarla/desplegarla. Dentro de cada carpeta, ordénalos con ▲▼ como quieras que queden en el vídeo final — ese orden es el que se usa al descargar varios juntos.</p>
+      <p style="font-size:9.5px;color:var(--gris);margin-bottom:8px">Cada corte se archiva solo en la carpeta de su fase, según la categoría que le pongas. Toca el título de una carpeta para plegarla/desplegarla. Dentro de cada carpeta, mantén pulsado el asa "⠿" y arrastra para reordenarlos (o usa ▲▼) como quieras que queden en el vídeo final — ese orden es el que se usa al descargar varios juntos.</p>
       <div class="ved-cortes-list" id="ved-cortes-list"></div>
       <div class="ved-seleccion-bar" id="ved-seleccion-bar" style="display:none">
         <span id="ved-seleccion-cuenta" style="font-size:11px;color:var(--gris)"></span>
@@ -2325,7 +2339,7 @@ body.solo-lectura .ed-panel-form {
     </div><!-- /ved-ed-col-cortes -->
 
     <div class="ved-ed-col-video">
-    <div class="ved-player-wrap" id="ved-player-wrap">
+    <div class="ved-player-wrap" id="ved-player-wrap" onpointerup="_vedPlayerWrapPointerUp(event)" title="Doble toque: marca inicio y, con otro doble toque, el fin del corte">
       <video id="ved-video" playsinline webkit-playsinline preload="metadata"></video>
       <canvas class="ved-canvas" id="ved-canvas"></canvas>
     </div>
@@ -2344,12 +2358,18 @@ body.solo-lectura .ed-panel-form {
       </div>
       <button class="btn b-ghost b-sm" onclick="_vedCapturarFotograma()" title="Descarga una imagen (PNG) del fotograma actual con los dibujos que se vean en este instante">📸 Capturar fotograma</button>
     </div>
-    <p style="font-size:9.5px;color:var(--gris);margin:-4px 0 8px" title="Espacio: play/pausa · ←/→: ±5s · I/O: marcar inicio/fin · Mientras dibujas: 1-9 y 0 eligen herramienta, T/R/J Texto/Regla/Jugador, E Editar forma, Supr borra la forma seleccionada · Mantén pulsada una forma para borrarla">⌨️ Atajos: Espacio play/pausa · ←/→ ±5s · I/O marca inicio/fin · (dibujando) 1-9/0 herramienta · T/R/J Texto/Regla/Jugador · E Editar · Supr borra · mantener pulsado borra</p>
+    <p style="font-size:9.5px;color:var(--gris);margin:-4px 0 8px" title="Espacio: play/pausa · ←/→: ±5s · I/O: marcar inicio/fin · Doble toque sobre el vídeo: marca inicio y, con otro doble toque, el fin · Mientras dibujas: 1-9 y 0 eligen herramienta, T/R/J Texto/Regla/Jugador, E Editar forma, S Seguir jugador (tras detectar), Supr borra la forma seleccionada · Mantén pulsada una forma para borrarla">⌨️ Atajos: Espacio play/pausa · ←/→ ±5s · I/O marca inicio/fin · 📱 doble toque en el vídeo marca inicio/fin · (dibujando) 1-9/0 herramienta · T/R/J Texto/Regla/Jugador · E Editar · S Seguir jugador · Supr borra · mantener pulsado borra</p>
     </div><!-- /ved-ed-col-video -->
 
     <div class="ved-ed-col-herramientas">
     <!-- Se ve mientras NO se está dibujando sobre ningún corte: indica dónde aparecerán las herramientas -->
     <div class="ved-herramientas-vacio" id="ved-herramientas-vacio">🎨 Las herramientas de dibujo aparecen aquí.<br>Pulsa «✏️ Dibujar» en uno de los cortes de la izquierda para empezar.</div>
+    <!-- Detección automática de jugadores (tracking) — aplica solo al corte que se esté dibujando -->
+    <div class="ved-toolbar" id="ved-deteccion-panel" style="display:none;margin-bottom:8px">
+      <button class="btn b-lila b-sm" id="ved-btn-detectar-jugadores" onclick="_vedDetectarJugadoresCorte(_vedDibActivo&&_vedDibActivo.corteId)" title="Analiza este corte con un detector de personas que corre en tu propio navegador (IA ligera, sin servidor) y agrupa a los jugadores detectados en 2 equipos por el color de su camiseta">🔍 Detectar jugadores</button>
+      <span id="ved-estado-deteccion" style="font-size:10.5px;color:var(--gris)">Sin detectar todavía en este corte</span>
+      <span style="font-size:9.5px;color:var(--gris);margin-left:auto;max-width:260px;text-align:right">Aproximado: detecta personas, no dorsales, y puede confundirse con público/árbitro</span>
+    </div>
     <!-- Barra de herramientas de dibujo — solo visible mientras se está dibujando sobre un corte -->
     <div class="ved-toolbar" id="ved-toolbar" style="display:none">
       <button class="ved-tool-btn" data-tool="linea" onclick="_vedElegirHerramienta('linea')">— Línea</button>
@@ -2360,6 +2380,7 @@ body.solo-lectura .ed-panel-form {
       <button class="ved-tool-btn" data-tool="zona" onclick="_vedElegirHerramienta('zona')">▨ Zona</button>
       <button class="ved-tool-btn" data-tool="circulo" onclick="_vedElegirHerramienta('circulo')">○ Círculo</button>
       <button class="ved-tool-btn" data-tool="foco" onclick="_vedElegirHerramienta('foco')">💡 Foco</button>
+      <button class="ved-tool-btn" data-tool="seguirJugador" onclick="_vedElegirHerramienta('seguirJugador')" title="Primero pulsa «🔍 Detectar jugadores» arriba. Con esta herramienta activa, toca a uno de los jugadores resaltados para que un foco lo siga automáticamente mientras dure este dibujo">🎯 Seguir jugador</button>
       <button class="ved-tool-btn" data-tool="vision" onclick="_vedElegirHerramienta('vision')" title="Arrastra desde un jugador hacia donde mira, para marcar su campo de visión/exploración aproximado">👁️ Cono de visión</button>
       <button class="ved-tool-btn" data-tool="triangulo" onclick="_vedElegirHerramienta('triangulo')">△ Triángulo</button>
       <button class="ved-tool-btn" data-tool="enlace" onclick="_vedElegirHerramienta('enlace')">⛓️ Enlazar jugadores</button>
@@ -2401,6 +2422,10 @@ body.solo-lectura .ed-panel-form {
       <span id="ved-sel-numero-wrap" style="display:none;align-items:center;gap:5px">
         <input type="text" id="ved-sel-numero-input" placeholder="Nº" maxlength="3" style="width:50px" onchange="_vedCambiarNumeroSeleccion()">
       </span>
+      <span id="ved-sel-pista-wrap" style="display:none;align-items:center;gap:6px">
+        <span style="font-size:10.5px;color:var(--lila,#bc8cff)">🎯 Siguiendo a un jugador detectado</span>
+        <button class="btn b-ghost b-sm" onclick="_vedDejarDeSeguirSeleccion()" title="Lo fija en su posición actual y deja de moverse solo">🔓 Dejar de seguir</button>
+      </span>
       <div class="ved-toolbar-sep"></div>
       <button class="btn b-rojo b-sm" onclick="_vedEliminarFormaSeleccionada()">🗑 Eliminar esta forma</button>
       <button class="btn b-ghost b-sm" onclick="_vedDeseleccionarForma()">✕ Deseleccionar</button>
@@ -2436,6 +2461,7 @@ body.solo-lectura .ed-panel-form {
             <option>Ataque organizado</option>
             <option>Salida de balón</option>
             <option>Posesión / circulación</option>
+            <option>Ocupación de área</option>
           </optgroup>
           <optgroup label="🟠 Transición ofensiva (tras robo)">
             <option>Transición ofensiva</option>
@@ -2445,6 +2471,7 @@ body.solo-lectura .ed-panel-form {
             <option>Repliegue defensivo</option>
             <option>Defensa organizada</option>
             <option>Presión alta</option>
+            <option>Defensa de área</option>
           </optgroup>
           <optgroup label="🟣 Transición defensiva (tras pérdida)">
             <option>Transición defensiva</option>
@@ -2524,6 +2551,7 @@ body.solo-lectura .ed-panel-form {
             <option>Ataque organizado</option>
             <option>Salida de balón</option>
             <option>Posesión / circulación</option>
+            <option>Ocupación de área</option>
           </optgroup>
           <optgroup label="🟠 Transición ofensiva (tras robo)">
             <option>Transición ofensiva</option>
@@ -2533,6 +2561,7 @@ body.solo-lectura .ed-panel-form {
             <option>Repliegue defensivo</option>
             <option>Defensa organizada</option>
             <option>Presión alta</option>
+            <option>Defensa de área</option>
           </optgroup>
           <optgroup label="🟣 Transición defensiva (tras pérdida)">
             <option>Transición defensiva</option>
@@ -18072,9 +18101,9 @@ function _vedId(prefijo){ return prefijo+'_'+Date.now()+'_'+Math.random().toStri
 // que sabe a qué carpeta pertenece cada categoría — si algún día se añade
 // o renombra una categoría, basta con tocar esta lista.
 const _VED_FASES_JUEGO=[
-  {grupo:'Fase ofensiva',icono:'🟢',color:'#3fb950',categorias:['Ataque organizado','Salida de balón','Posesión / circulación']},
+  {grupo:'Fase ofensiva',icono:'🟢',color:'#3fb950',categorias:['Ataque organizado','Salida de balón','Posesión / circulación','Ocupación de área']},
   {grupo:'Transición ofensiva',icono:'🟠',color:'#e3b341',categorias:['Transición ofensiva','Contraataque']},
-  {grupo:'Fase defensiva',icono:'🔴',color:'#f85149',categorias:['Repliegue defensivo','Defensa organizada','Presión alta']},
+  {grupo:'Fase defensiva',icono:'🔴',color:'#f85149',categorias:['Repliegue defensivo','Defensa organizada','Presión alta','Defensa de área']},
   {grupo:'Transición defensiva',icono:'🟣',color:'#a371f7',categorias:['Transición defensiva','Contrapressing']},
   {grupo:'Balón parado',icono:'🔵',color:'#39d3f0',categorias:['Saque de banda','Córner','Falta','Saque de puerta','Penalti']},
   {grupo:'Otros',icono:'⚪',color:'#8b949e',categorias:['Otra']},
@@ -18415,7 +18444,29 @@ async function abrirEditorVideo(id){
     _vedRedibujarOverlay();
   };
   window.addEventListener('resize',_vedRedibujarOverlay);
+  _vedAplicarColumnaCortesPlegada();
   renderCortesList();
+}
+
+// ── Plegar/mostrar la columna de cortes (para que el vídeo se vea más
+// grande, y poder volver a abrirla cuando se quiera) — el estado se
+// recuerda por proyecto, igual que las carpetas colapsadas. El botón que
+// la pliega/despliega vive en la cabecera, SIEMPRE visible (no dentro de
+// la propia columna), así que siempre hay forma de volver a abrirla.
+function _vedAplicarColumnaCortesPlegada(){
+  const proyecto=_vedProyectoActual();
+  const cols=document.getElementById('ved-ed-cols');
+  const btn=document.getElementById('ved-btn-toggle-cortes');
+  if(!cols||!btn) return;
+  const plegada=!!(proyecto&&proyecto.columnaCortesPlegada);
+  cols.classList.toggle('ved-cortes-plegada',plegada);
+  btn.textContent=plegada?'👉 Mostrar cortes':'👈 Plegar cortes';
+}
+function _vedToggleColumnaCortes(){
+  const proyecto=_vedProyectoActual(); if(!proyecto) return;
+  proyecto.columnaCortesPlegada=!proyecto.columnaCortesPlegada;
+  saveVDB();
+  _vedAplicarColumnaCortesPlegada();
 }
 
 function _vedActualizarTiempo(){
@@ -18467,7 +18518,7 @@ function _vedCapturarFotograma(){
     const corte=proyecto&&_vedCorteEnfocadoId&&(proyecto.cortes||[]).find(c=>c.id===_vedCorteEnfocadoId);
     if(corte) dibujos=_vedDibujosVisiblesEn(corte.dibujos,video.currentTime-corte.inicio);
   }
-  dibujos.forEach(d=>{ try{ _vedDibujarForma(ctx,d,box); }catch(e){ console.warn('No se ha podido incluir una forma en la captura:',e); } });
+  dibujos.forEach(d=>{ try{ _vedDibujarForma(ctx,_vedResolverForma(d),box); }catch(e){ console.warn('No se ha podido incluir una forma en la captura:',e); } });
   canvas.toBlob(blob=>{
     if(!blob){ toast('No se ha podido generar la imagen',true); return; }
     const nombreBase=(_vedProyectoActual()?.nombre||'fotograma').replace(/[^\w\-]+/g,'_');
@@ -18484,6 +18535,40 @@ function _vedMarcarFin(){
   const video=document.getElementById('ved-video');
   _vedMarcaFin=video.currentTime;
   document.getElementById('ved-marca-fin').textContent=_vedFormatoTiempo(_vedMarcaFin);
+}
+// ── Doble toque sobre el vídeo para marcar inicio/fin del corte, más
+// rápido que buscar los botones "⏱ Marcar inicio/fin" en pantallas
+// táctiles (en ordenador, la tecla Espacio sigue siendo play/pausa, tal
+// cual se pidió — I/O siguen marcando inicio/fin independientemente). Se
+// detecta "a mano" (temporizador + distancia entre toques) en vez de
+// confiar en el "dblclick" nativo, que en móvil puede no dispararse si el
+// navegador intercepta el gesto como zoom; por eso el contenedor también
+// lleva touch-action:manipulation, que desactiva ese zoom por doble toque.
+let _vedUltimoToqueTs=0, _vedUltimoToquePos=null;
+function _vedPlayerWrapPointerUp(ev){
+  if(_vedDibActivo) return; // mientras se dibuja, el lienzo gestiona sus propios toques
+  const ahora=Date.now();
+  const pos={x:ev.clientX,y:ev.clientY};
+  const esDobleToque=(ahora-_vedUltimoToqueTs<350) && _vedUltimoToquePos &&
+    Math.hypot(pos.x-_vedUltimoToquePos.x,pos.y-_vedUltimoToquePos.y)<40;
+  if(esDobleToque){
+    _vedUltimoToqueTs=0; _vedUltimoToquePos=null;
+    _vedDobleToqueMarcar();
+  }else{
+    _vedUltimoToqueTs=ahora; _vedUltimoToquePos=pos;
+  }
+}
+function _vedDobleToqueMarcar(){
+  // Si no hay nada marcado todavía, o el corte anterior ya quedó completo
+  // (inicio Y fin), el doble toque empieza uno nuevo marcando el inicio;
+  // si ya hay un inicio a la espera de su fin, lo marca.
+  if(_vedMarcaInicio==null || _vedMarcaFin!=null){
+    _vedMarcarInicio();
+    toast('⏱ Inicio marcado (doble toque) — vuelve a tocar dos veces para marcar el fin');
+  }else{
+    _vedMarcarFin();
+    toast('⏱ Fin marcado (doble toque) — pulsa "✂️ Crear corte" para guardarlo');
+  }
 }
 function _vedCrearCorte(){
   const proyecto=_vedProyectoActual(); if(!proyecto) return;
@@ -18544,6 +18629,7 @@ function _vedBorrarCorte(corteId){
 //                         6 Zona, 7 Círculo, 8 Foco, 9 Triángulo, 0 Enlazar
 //   T / R / J ........... Texto / Regla / Jugador
 //   E ................... 🖱️ Editar forma
+//   S ................... 🎯 Seguir jugador (tras "🔍 Detectar jugadores")
 //   Supr / Retroceso .... borra la forma seleccionada (con Editar forma)
 const _VED_HERRAMIENTAS_NUM=['linea','flecha','flechaCurva','trayectoria','rect','zona','circulo','foco','triangulo','enlace'];
 function _vedTeclaGlobal(ev){
@@ -18560,6 +18646,7 @@ function _vedTeclaGlobal(ev){
   if(ev.key==='r'||ev.key==='R'){ if(_vedDibActivo){ ev.preventDefault(); _vedElegirHerramienta('regla'); } return; }
   if(ev.key==='j'||ev.key==='J'){ if(_vedDibActivo){ ev.preventDefault(); _vedElegirHerramienta('jugador'); } return; }
   if(ev.key==='e'||ev.key==='E'){ if(_vedDibActivo){ ev.preventDefault(); _vedElegirHerramienta('editar'); } return; }
+  if(ev.key==='s'||ev.key==='S'){ if(_vedDibActivo){ ev.preventDefault(); _vedElegirHerramienta('seguirJugador'); } return; }
   if(ev.key==='Delete'||ev.key==='Backspace'){
     if(_vedDibActivo && _vedDibActivo.seleccionId){ ev.preventDefault(); _vedEliminarFormaSeleccionada(); }
     return;
@@ -18597,6 +18684,12 @@ function _vedGuardarEdicionCorte(){
   const nuevoFin=parseFloat(document.getElementById('ved-ec-fin').value);
   if(!isNaN(nuevoInicio) && !isNaN(nuevoFin)){
     if(nuevoFin-nuevoInicio<0.3){ toast('El corte es demasiado corto (mínimo 0.3s)',true); return; }
+    // Si de verdad cambia el inicio/fin, la detección de jugadores que
+    // hubiera (corte.tracking) queda desalineada —se muestreó en segundos
+    // relativos al inicio ANTERIOR— así que se descarta para no arrastrar
+    // un seguimiento que ya no corresponde a este tramo; toca volver a
+    // pulsar "🔍 Detectar jugadores" si hace falta.
+    if((corte.inicio!==Math.max(0,nuevoInicio)||corte.fin!==nuevoFin)&&corte.tracking) corte.tracking=null;
     corte.inicio=Math.max(0,nuevoInicio);
     corte.fin=nuevoFin;
   }
@@ -18625,6 +18718,55 @@ function _vedMoverCorte(corteId,direccion){
   [arr[i],arr[j]]=[arr[j],arr[i]];
   saveVDB();
   renderCortesList();
+}
+
+// ── Reordenar cortes DENTRO de su carpeta manteniendo pulsado y
+// arrastrando (alternativa táctil/ratón a los botones ▲▼ de arriba) ──
+// Usa el "drag & drop" nativo del navegador (HTML5 Drag and Drop) sobre el
+// asa "⠿" de cada fila: en Chrome/Android, iniciar un arrastre con el dedo
+// sobre un elemento draggable="true" YA requiere mantener pulsado un
+// instante antes de que el gesto se reconozca como arrastre en vez de
+// scroll, así que de normal cae exactamente en el gesto que se pidió. Las
+// carpetas en sí NO se pueden reordenar (quedan en su orden fijo) — solo
+// los cortes dentro de una misma carpeta.
+let _vedCorteArrastrandoId=null;
+function _vedCorteDragStart(ev,corteId){
+  _vedCorteArrastrandoId=corteId;
+  try{
+    ev.dataTransfer.setData('text/plain',corteId);
+    ev.dataTransfer.effectAllowed='move';
+  }catch(e){}
+  const fila=ev.target.closest('.ved-corte-row');
+  if(fila) fila.classList.add('ved-corte-arrastrando');
+}
+function _vedCorteDragOver(ev){
+  ev.preventDefault(); // imprescindible para que el navegador permita soltar aquí
+  if(ev.dataTransfer) ev.dataTransfer.dropEffect='move';
+}
+function _vedCorteDrop(ev,grupo,corteIdDestino){
+  ev.preventDefault();
+  const idOrigen=_vedCorteArrastrandoId;
+  _vedCorteArrastrandoId=null;
+  if(!idOrigen || idOrigen===corteIdDestino) return;
+  const proyecto=_vedProyectoActual(); if(!proyecto) return;
+  const arr=proyecto.cortes||[];
+  const grupoDe=id=>{ const c=arr.find(x=>x.id===id); return c?_vedGrupoDeCategoria(c.categoria).grupo:null; };
+  // Solo se reordena dentro de la MISMA carpeta — si el origen o el
+  // destino pertenecen a otra fase (p.ej. el navegador deja soltar fuera),
+  // no se hace nada.
+  if(grupoDe(idOrigen)!==grupo || grupoDe(corteIdDestino)!==grupo) return;
+  const iFrom=arr.findIndex(c=>c.id===idOrigen);
+  let iTo=arr.findIndex(c=>c.id===corteIdDestino);
+  if(iFrom<0||iTo<0||iFrom===iTo) return;
+  const [movido]=arr.splice(iFrom,1);
+  if(iFrom<iTo) iTo--; // al quitarlo, los índices posteriores se desplazan uno hacia atrás
+  arr.splice(iTo,0,movido);
+  saveVDB();
+  renderCortesList();
+}
+function _vedCorteDragEnd(ev){
+  _vedCorteArrastrandoId=null;
+  document.querySelectorAll('.ved-corte-arrastrando').forEach(el=>el.classList.remove('ved-corte-arrastrando'));
 }
 
 // ── SELECCIÓN MÚLTIPLE (para descargar varios cortes a la vez) ─────
@@ -18684,16 +18826,23 @@ function renderCortesList(){
     if(!porGrupo.has(g)) porGrupo.set(g,[]);
     porGrupo.get(g).push(c);
   });
-  wrap.innerHTML=_VED_FASES_JUEGO.filter(g=>porGrupo.has(g.grupo)).map(g=>{
-    const lista=porGrupo.get(g.grupo);
+  // Se muestran SIEMPRE las 6 carpetas de fase, aunque alguna no tenga
+  // todavía ningún corte — así el usuario ve de un vistazo qué fases le
+  // faltan por cortar, en vez de que la carpeta solo "aparezca" la primera
+  // vez que se le asigna un corte.
+  wrap.innerHTML=_VED_FASES_JUEGO.map(g=>{
+    const lista=porGrupo.get(g.grupo)||[];
     const colapsada=colapsadas.has(g.grupo);
-    const filas=colapsada?'':lista.map((c,i)=>`
-      <div class="ved-corte-row">
+    const filas=(colapsada||!lista.length)?'':lista.map((c,i)=>`
+      <div class="ved-corte-row" data-corte-id="${c.id}" data-grupo="${eH(g.grupo)}"
+        ondragover="_vedCorteDragOver(event)"
+        ondrop="_vedCorteDrop(event,'${g.grupo}','${c.id}')">
         <input type="checkbox" class="ved-corte-check" ${_vedSeleccionados.has(c.id)?'checked':''} onchange="_vedToggleSeleccion('${c.id}',this.checked)" title="Seleccionar para descargar">
         <div class="ved-corte-orden">
           <button ${i===0?'disabled':''} onclick="_vedMoverCorte('${c.id}',-1)" title="Subir dentro de esta carpeta">▲</button>
           <button ${i===lista.length-1?'disabled':''} onclick="_vedMoverCorte('${c.id}',1)" title="Bajar dentro de esta carpeta">▼</button>
         </div>
+        <span class="ved-corte-asa" draggable="true" title="Mantén pulsado y arrastra para reordenar dentro de la carpeta" ondragstart="_vedCorteDragStart(event,'${c.id}')" ondragend="_vedCorteDragEnd(event)">⠿</span>
         <span class="ved-corte-rango">${_vedFormatoTiempo(c.inicio)}–${_vedFormatoTiempo(c.fin)}</span>
         ${c.categoria?`<span class="ved-corte-cat">${eH(c.categoria)}</span>`:''}
         ${_vedBadgeResultado(c.resultado)}
@@ -18706,12 +18855,13 @@ function renderCortesList(){
           <button class="btn b-rojo b-sm" onclick="_vedBorrarCorte('${c.id}')">🗑</button>
         </div>
       </div>`).join('');
+    const vacia=!lista.length;
     return `
-      <div class="ved-carpeta-hdr" style="display:flex;align-items:center;gap:8px;padding:8px 10px;margin-top:10px;border-radius:8px;background:rgba(255,255,255,.04);border-left:4px solid ${g.color};cursor:pointer" onclick="_vedToggleCarpeta('${g.grupo}')">
+      <div class="ved-carpeta-hdr" style="display:flex;align-items:center;gap:8px;padding:8px 10px;margin-top:10px;border-radius:8px;background:rgba(255,255,255,.04);border-left:4px solid ${g.color};cursor:pointer${vacia?';opacity:.55':''}" onclick="_vedToggleCarpeta('${g.grupo}')">
         <span style="font-size:13px">${colapsada?'▶':'▼'} ${g.icono} ${g.grupo}</span>
         <span style="font-size:10.5px;color:var(--gris)">(${lista.length})</span>
       </div>
-      ${filas}`;
+      ${vacia&&!colapsada?'<div class="ved-empty" style="padding:6px 10px;font-size:11px">Sin cortes todavía en esta fase.</div>':filas}`;
   }).join('');
   _vedActualizarBarraSeleccion();
 }
@@ -18759,6 +18909,72 @@ function _vedDistanciaRegla(d){
   if(!cal||!cal.distNorm) return null;
   const distNorm=Math.hypot(d.x2-d.x1,d.y2-d.y1);
   return (distNorm/cal.distNorm)*cal.metros;
+}
+
+// ── "FOCO" QUE SIGUE A UN JUGADOR DETECTADO (tracking automático) ──────
+// Un foco normal guarda un cx/cy fijo. Un foco "de seguimiento" guarda
+// además d.pistaId, apuntando a una pista de corte.tracking.pistas (ver
+// más abajo, sección de detección) — en vez de cx/cy fijos, su posición
+// real en cada instante se interpola sobre las cajas detectadas de esa
+// pista. _vedResolverForma es el único punto que sabe hacer esa
+// traducción: todo el resto del código (dibujar, seleccionar, redimensionar,
+// el tirador...) sigue leyendo/escribiendo cx/cy como si fuera un foco
+// normal, pasando siempre por esta función primero.
+//
+// tRel/pistas son OPCIONALES: si no se dan (caso normal: edición en vivo,
+// redibujado estático, previsualización), se leen del corte que esté
+// actualmente abierto en el editor (_vedCorteEnfocadoId) y del vídeo
+// (#ved-video). La exportación (que usa su propio <video> y recorre varios
+// cortes/proyectos distintos) los pasa de forma explícita porque ahí esos
+// globales no pintan nada.
+function _vedTRelCorteEnfocado(){
+  const video=document.getElementById('ved-video');
+  const proyecto=_vedProyectoActual();
+  const corte=proyecto&&_vedCorteEnfocadoId?(proyecto.cortes||[]).find(c=>c.id===_vedCorteEnfocadoId):null;
+  if(!video||!corte) return 0;
+  return video.currentTime-corte.inicio;
+}
+function _vedPistasCorteEnfocado(){
+  const proyecto=_vedProyectoActual();
+  const corte=proyecto&&_vedCorteEnfocadoId?(proyecto.cortes||[]).find(c=>c.id===_vedCorteEnfocadoId):null;
+  return (corte&&corte.tracking&&corte.tracking.pistas)||[];
+}
+// Posición interpolada (centro normalizado 0..1) de una pista en el
+// segundo tRel (relativo al inicio del corte) — interpolación lineal entre
+// las dos cajas muestreadas más cercanas; se "congela" en el primer/último
+// valor conocido fuera de ese rango (el jugador no se detectó aún / ya no
+// se detecta a partir de ahí, mejor quedarse quieto que desaparecer o
+// saltar). Devuelve null si la pista no existe o no tiene cajas.
+function _vedCentroPistaEn(pistas,pistaId,tRel){
+  const pista=(pistas||[]).find(p=>p.id===pistaId);
+  if(!pista||!pista.cajas||!pista.cajas.length) return null;
+  const cajas=pista.cajas;
+  if(tRel<=cajas[0].t) return {x:cajas[0].x,y:cajas[0].y};
+  const ultima=cajas[cajas.length-1];
+  if(tRel>=ultima.t) return {x:ultima.x,y:ultima.y};
+  for(let i=0;i<cajas.length-1;i++){
+    const a=cajas[i],b=cajas[i+1];
+    if(tRel>=a.t&&tRel<=b.t){
+      const f=(b.t===a.t)?0:(tRel-a.t)/(b.t-a.t);
+      return {x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f};
+    }
+  }
+  return {x:ultima.x,y:ultima.y};
+}
+// Dado un dibujo "d", devuelve SIEMPRE una forma con cx/cy ya resueltos:
+// si no es un foco de seguimiento, devuelve el mismo objeto d sin tocar;
+// si lo es, devuelve una COPIA (nunca muta d) con cx/cy puestos en la
+// posición interpolada actual del jugador que sigue. Si la pista ya no
+// existe (se borró el corte.tracking, por ejemplo) cae de vuelta a los
+// cx/cy fijos que ya tuviera guardados el propio foco, para no desaparecer.
+function _vedResolverForma(d,tRel,pistas){
+  if(d&&d.tipo==='foco'&&d.pistaId){
+    const trel=(tRel!=null)?tRel:_vedTRelCorteEnfocado();
+    const ps=pistas||_vedPistasCorteEnfocado();
+    const centro=_vedCentroPistaEn(ps,d.pistaId,trel);
+    if(centro) return Object.assign({},d,{cx:centro.x,cy:centro.y});
+  }
+  return d;
 }
 // Abertura total del "🟡 Cono de visión" = 2×_VED_VISION_MEDIO_ANGULO (60°)
 // — se usa tanto al dibujarlo como al comprobar si un clic cae dentro, así
@@ -18995,7 +19211,7 @@ function _vedDibujarCapa(canvas,dibujos,vw,vh){
   // no puede tirar abajo el dibujado de TODAS las demás ni, peor aún, el
   // bucle de grabación al exportar (ver _vedExportarCortes, que usa el
   // mismo tipo de protección por forma).
-  (dibujos||[]).forEach(d=>{ try{ _vedDibujarForma(ctx,d,box); }catch(e){ console.warn('No se ha podido dibujar una forma, se omite:',e); } });
+  (dibujos||[]).forEach(d=>{ try{ _vedDibujarForma(ctx,_vedResolverForma(d),box); }catch(e){ console.warn('No se ha podido dibujar una forma, se omite:',e); } });
   return box;
 }
 // ¿Qué dibujos de un corte tocan mostrarse en el segundo tRel (relativo
@@ -19058,6 +19274,276 @@ function _vedRedibujarOverlayEnTiempo(corte,tRel){
   _vedDibujarCapa(canvas,_vedDibujosVisiblesEn(corte.dibujos,tRel),video.videoWidth,video.videoHeight);
 }
 
+// ── DETECCIÓN AUTOMÁTICA DE JUGADORES (tracking) ────────────────────
+// Detecta "personas" en el tramo de vídeo de un corte con un modelo de IA
+// que corre ENTERO en el propio navegador (TensorFlow.js + coco-ssd,
+// cargado bajo demanda la primera vez que se usa esto, no al abrir la
+// app) — sin servidor propio, funciona offline una vez cargado el modelo
+// una vez. Es una aproximación: detecta la silueta de una "persona", no
+// lee dorsales ni nombres, y se puede equivocar (público pegado a la
+// línea de banda, el árbitro...) como cualquier detector automático. El
+// resultado (un pista por jugador seguido, con su posición normalizada
+// en cada instante muestreado) se guarda en corte.tracking, y es lo que
+// luego usa el foco en modo "🎯 Seguir jugador" para moverse solo.
+//
+// Punto de prueba para los tests: si window.__vedDetectorFake existe, se
+// usa TAL CUAL como "modelo" (debe exponer .detect(canvas) devolviendo un
+// array de {bbox:[x,y,w,h], class, score} en píxeles) en vez de cargar la
+// librería real — así la lógica de muestreo/seguimiento/equipos se puede
+// probar entera sin red ni modelo real (que no se puede descargar en todos
+// los entornos). En producción, con un navegador normal, nunca está
+// definida esa variable y se usa siempre el modelo real.
+const _VED_DETECCION_INTERVALO=0.4; // segundos entre fotogramas muestreados
+const _VED_DETECCION_SCORE_MIN=0.4; // confianza mínima del detector para contar como "persona"
+const _VED_DETECCION_DIST_EMPAREJAR=0.1; // distancia normalizada máxima para considerar que es "el mismo jugador" entre dos muestras
+const _VED_DETECCION_FALLOS_MAX=3; // muestras seguidas sin detectarlo antes de dar la pista por terminada
+let _vedModeloDeteccionPromesa=null;
+function _vedCargarModeloDeteccion(){
+  if(window.__vedDetectorFake) return Promise.resolve(window.__vedDetectorFake);
+  if(_vedModeloDeteccionPromesa) return _vedModeloDeteccionPromesa;
+  _vedModeloDeteccionPromesa=(async()=>{
+    const cargarScript=(src)=>new Promise((res,rej)=>{
+      const s=document.createElement('script');
+      s.src=src; s.onload=()=>res(); s.onerror=()=>rej(new Error('No se ha podido cargar '+src));
+      document.head.appendChild(s);
+    });
+    if(typeof tf==='undefined') await cargarScript('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js');
+    if(typeof cocoSsd==='undefined') await cargarScript('https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js');
+    return await cocoSsd.load({base:'lite_mobilenet_v2'});
+  })();
+  return _vedModeloDeteccionPromesa;
+}
+// Busca un punto del vídeo y espera a que el fotograma esté de verdad ahí
+// antes de seguir — con la misma protección que ya usa la exportación
+// (_vedExportarCortes/irA): si ya está (más o menos) en ese instante, no
+// espera el evento 'seeked', que en ese caso algunos navegadores no llegan
+// a disparar y dejaría la promesa colgada para siempre.
+function _vedBuscarEnVideo(video,t){
+  return new Promise((resolve,reject)=>{
+    if(Math.abs(video.currentTime-t)<0.04){ resolve(); return; }
+    const onSeeked=()=>{ video.removeEventListener('seeked',onSeeked); resolve(); };
+    video.addEventListener('seeked',onSeeked);
+    video.onerror=()=>reject(new Error('Error leyendo el vídeo'));
+    video.currentTime=t;
+  });
+}
+// Color medio de la camiseta (parche central del torso, evitando cabeza y
+// piernas/césped) en formato hex — para luego agrupar jugadores por equipo.
+// Si por lo que sea no se puede leer esa región (p.ej. cae fuera del
+// lienzo), devuelve un gris neutro en vez de romper la detección entera.
+function _vedColorMedioCamiseta(ctx,bx,by,bw,bh){
+  const px=Math.max(0,Math.round(bx+bw*0.3)), py=Math.max(0,Math.round(by+bh*0.2));
+  const pw=Math.max(1,Math.round(bw*0.4)), ph=Math.max(1,Math.round(bh*0.25));
+  let datos;
+  try{ datos=ctx.getImageData(px,py,pw,ph).data; }catch(e){ return '#888888'; }
+  let r=0,g=0,b=0,n=0;
+  for(let i=0;i<datos.length;i+=4){ r+=datos[i]; g+=datos[i+1]; b+=datos[i+2]; n++; }
+  if(!n) return '#888888';
+  return _vedRgbAHex([r/n,g/n,b/n]);
+}
+function _vedHexARgb(hex){
+  const m=/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex||'');
+  return m?[parseInt(m[1],16),parseInt(m[2],16),parseInt(m[3],16)]:[136,136,136];
+}
+function _vedRgbAHex(rgb){
+  return '#'+rgb.map(v=>Math.round(Math.max(0,Math.min(255,v))).toString(16).padStart(2,'0')).join('');
+}
+function _vedDistRgb(a,b){ return Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]); }
+// Empareja las detecciones de UN fotograma con las pistas que ya venían
+// siguiéndose, por cercanía (centro a centro, en coordenadas normalizadas
+// 0..1) — más simple que una IoU de cajas y de sobra para la cadencia de
+// muestreo usada aquí (cada _VED_DETECCION_INTERVALO segundos). Devuelve
+// {emparejadas:[{indicePista,deteccion}], sinEmparejar:[deteccion,...]} —
+// función pura (sin tocar nada fuera de sus argumentos), para poder
+// probarla a mano con datos inventados.
+function _vedEmparejarDetecciones(pistasActivas,detecciones,distMax){
+  distMax=distMax==null?_VED_DETECCION_DIST_EMPAREJAR:distMax;
+  const usadas=new Set();
+  const emparejadas=[];
+  const sinEmparejar=[];
+  detecciones.forEach(det=>{
+    let mejor=-1, mejorDist=Infinity;
+    pistasActivas.forEach((pista,i)=>{
+      if(usadas.has(i)) return;
+      const ultima=pista.cajas[pista.cajas.length-1];
+      const dist=Math.hypot(ultima.x-det.cx,ultima.y-det.cy);
+      if(dist<mejorDist&&dist<distMax){ mejorDist=dist; mejor=i; }
+    });
+    if(mejor>=0){ usadas.add(mejor); emparejadas.push({indicePista:mejor,deteccion:det}); }
+    else sinEmparejar.push(det);
+  });
+  return {emparejadas,sinEmparejar};
+}
+// Agrupa las pistas detectadas en 2 equipos por su color medio de
+// camiseta (k-means con k=2 sobre RGB, pocas iteraciones bastan para 2
+// grupos) — asigna "A"/"B" a cada pista.pista.equipo y deja también
+// pista.colorMedio (el color medio de TODAS sus muestras, no solo la
+// última). Con menos de 2 pistas no hay nada que agrupar: todas a "A".
+function _vedClasificarEquipos(pistas){
+  if(!pistas||!pistas.length) return;
+  const rgbs=pistas.map(p=>{
+    const muestras=(p.coloresMuestreados||[]).map(_vedHexARgb);
+    const n=muestras.length||1;
+    const suma=muestras.reduce((a,c)=>[a[0]+c[0],a[1]+c[1],a[2]+c[2]],[0,0,0]);
+    return [suma[0]/n,suma[1]/n,suma[2]/n];
+  });
+  pistas.forEach((p,i)=>{ p.colorMedio=_vedRgbAHex(rgbs[i]); });
+  if(pistas.length<2){ pistas.forEach(p=>{ p.equipo='A'; }); return; }
+  let centros=[rgbs[0],rgbs[rgbs.length-1]];
+  for(let iter=0;iter<8;iter++){
+    const grupos=[[],[]];
+    rgbs.forEach((c,i)=>{
+      const d0=_vedDistRgb(c,centros[0]), d1=_vedDistRgb(c,centros[1]);
+      grupos[d0<=d1?0:1].push(i);
+    });
+    centros=grupos.map((idxs,gi)=>{
+      if(!idxs.length) return centros[gi];
+      const suma=idxs.reduce((a,i)=>[a[0]+rgbs[i][0],a[1]+rgbs[i][1],a[2]+rgbs[i][2]],[0,0,0]);
+      return [suma[0]/idxs.length,suma[1]/idxs.length,suma[2]/idxs.length];
+    });
+  }
+  rgbs.forEach((c,i)=>{
+    const d0=_vedDistRgb(c,centros[0]), d1=_vedDistRgb(c,centros[1]);
+    pistas[i].equipo=(d0<=d1)?'A':'B';
+  });
+}
+// Color sugerido para un foco nuevo de "seguir jugador", según el equipo
+// detectado — solo un valor de partida razonable, el usuario lo puede
+// cambiar después con los swatches de siempre, igual que cualquier otro
+// foco.
+function _vedColorPorEquipo(equipo){
+  if(equipo==='A') return '#39d3f0';
+  if(equipo==='B') return '#f85149';
+  return '#8b949e';
+}
+// Recorre el corte entero muestreando cada _VED_DETECCION_INTERVALO
+// segundos, detecta personas en cada muestra y las va emparejando con las
+// pistas ya abiertas (ver _vedEmparejarDetecciones) para mantener un id
+// estable por jugador mientras se le siga viendo. Al terminar, agrupa las
+// pistas resultantes por equipo (_vedClasificarEquipos) y lo guarda todo
+// en corte.tracking. Se procesa BAJO DEMANDA, solo el tramo de este corte
+// (unos segundos), no el partido entero — pensado para no notarse en un
+// móvil.
+async function _vedDetectarJugadoresCorte(corteId){
+  const proyecto=_vedProyectoActual(); const corte=proyecto&&(proyecto.cortes||[]).find(c=>c.id===corteId);
+  if(!corte) return;
+  const duracion=corte.fin-corte.inicio;
+  if(duracion<=0) return;
+  const video=document.getElementById('ved-video');
+  if(!video||!video.videoWidth){ toast('No hay vídeo cargado',true); return; }
+  const estadoBtn=document.getElementById('ved-btn-detectar-jugadores');
+  if(estadoBtn){ estadoBtn.disabled=true; estadoBtn.textContent='⏳ Detectando...'; }
+  let modelo;
+  try{
+    toast('⏳ Cargando el detector de jugadores (puede tardar la primera vez)...');
+    modelo=await _vedCargarModeloDeteccion();
+  }catch(e){
+    toast('❌ No se ha podido cargar el detector de jugadores: '+(e&&e.message||e),true);
+    if(estadoBtn){ estadoBtn.disabled=false; estadoBtn.textContent='🔍 Detectar jugadores'; }
+    return;
+  }
+  const estabaEnPausa=video.paused;
+  const tiempoOriginal=video.currentTime;
+  const canvasTmp=document.createElement('canvas');
+  canvasTmp.width=video.videoWidth; canvasTmp.height=video.videoHeight;
+  const ctxTmp=canvasTmp.getContext('2d');
+  video.pause();
+  toast('🔍 Detectando jugadores en este corte...');
+  let pistasActivas=[], pistasTerminadas=[];
+  try{
+    for(let t=0;t<=duracion;t+=_VED_DETECCION_INTERVALO){
+      await _vedBuscarEnVideo(video,corte.inicio+t);
+      ctxTmp.drawImage(video,0,0,canvasTmp.width,canvasTmp.height);
+      const predicciones=await modelo.detect(canvasTmp);
+      const detecciones=(predicciones||[])
+        .filter(p=>p.class==='person'&&(p.score==null||p.score>=_VED_DETECCION_SCORE_MIN))
+        .map(p=>{
+          const [bx,by,bw,bh]=p.bbox;
+          return {
+            cx:(bx+bw/2)/canvasTmp.width, cy:(by+bh/2)/canvasTmp.height,
+            w:bw/canvasTmp.width, h:bh/canvasTmp.height,
+            color:_vedColorMedioCamiseta(ctxTmp,bx,by,bw,bh),
+          };
+        });
+      const {emparejadas,sinEmparejar}=_vedEmparejarDetecciones(pistasActivas,detecciones);
+      const emparejadasPorIndice=new Set(emparejadas.map(e=>e.indicePista));
+      emparejadas.forEach(({indicePista,deteccion})=>{
+        const pista=pistasActivas[indicePista];
+        pista.cajas.push({t,x:deteccion.cx,y:deteccion.cy,w:deteccion.w,h:deteccion.h});
+        pista.coloresMuestreados.push(deteccion.color);
+        pista.fallos=0;
+      });
+      sinEmparejar.forEach(det=>{
+        pistasActivas.push({id:_vedId('pista'),cajas:[{t,x:det.cx,y:det.cy,w:det.w,h:det.h}],coloresMuestreados:[det.color],fallos:0});
+      });
+      pistasActivas.forEach((pista,i)=>{ if(!emparejadasPorIndice.has(i)) pista.fallos++; });
+      const siguen=[], terminan=[];
+      pistasActivas.forEach(p=>(p.fallos>=_VED_DETECCION_FALLOS_MAX?terminan:siguen).push(p));
+      pistasTerminadas.push(...terminan);
+      pistasActivas=siguen;
+    }
+  }catch(e){
+    toast('❌ Error detectando jugadores: '+(e&&e.message||e),true);
+    if(estadoBtn){ estadoBtn.disabled=false; estadoBtn.textContent='🔍 Detectar jugadores'; }
+    if(!estabaEnPausa) video.play().catch(()=>{});
+    return;
+  }
+  pistasTerminadas.push(...pistasActivas);
+  // Se descartan pistas de una sola muestra — demasiado poco para fiarse
+  // (casi siempre ruido: un espectador, un balón confundido con persona...).
+  const pistasValidas=pistasTerminadas.filter(p=>p.cajas.length>=2);
+  _vedClasificarEquipos(pistasValidas);
+  corte.tracking={
+    version:1,
+    intervaloMuestreo:_VED_DETECCION_INTERVALO,
+    generadoEn:new Date().toISOString(),
+    pistas:pistasValidas.map(p=>({id:p.id,equipo:p.equipo,colorMedio:p.colorMedio,cajas:p.cajas})),
+  };
+  saveVDB();
+  video.currentTime=tiempoOriginal;
+  if(!estabaEnPausa) video.play().catch(()=>{});
+  if(estadoBtn){ estadoBtn.disabled=false; }
+  _vedActualizarEstadoDeteccion();
+  toast(corte.tracking.pistas.length
+    ?('✅ '+corte.tracking.pistas.length+' jugador'+(corte.tracking.pistas.length===1?'':'es')+' detectado'+(corte.tracking.pistas.length===1?'':'s')+' — elige la herramienta 🎯 Seguir jugador para que un foco siga a uno')
+    :'⚠️ No se ha detectado a ningún jugador en este corte (prueba con el vídeo algo más cerca o más claro)',
+    !corte.tracking.pistas.length);
+  _vedRedibujarOverlayTrabajo();
+}
+// Actualiza el texto del botón/estado de detección para el corte que se
+// esté dibujando ahora mismo (llamado al abrir el modo dibujo y justo
+// después de detectar).
+function _vedActualizarEstadoDeteccion(){
+  const estadoBtn=document.getElementById('ved-btn-detectar-jugadores');
+  const estadoTxt=document.getElementById('ved-estado-deteccion');
+  if(!estadoBtn||!estadoTxt||!_vedDibActivo) return;
+  const proyecto=_vedProyectoActual();
+  const corte=proyecto&&(proyecto.cortes||[]).find(c=>c.id===_vedDibActivo.corteId);
+  const n=corte&&corte.tracking&&corte.tracking.pistas?corte.tracking.pistas.length:0;
+  estadoBtn.textContent=n?'🔄 Repetir detección':'🔍 Detectar jugadores';
+  estadoTxt.textContent=n?('👥 '+n+' jugador'+(n===1?'':'es')+' detectado'+(n===1?'':'s')+' en este corte'):'Sin detectar todavía en este corte';
+}
+// ¿Hay una pista detectada bajo el punto (px,py, en píxeles de canvas),
+// en el instante tRel? Usada por la herramienta "🎯 Seguir jugador" para
+// saber a qué jugador se ha tocado — y también para dibujar el resaltado
+// de "jugadores detectados" mientras esa herramienta está activa. La
+// tolerancia se basa en el tamaño de caja detectado de cada jugador (más
+// generosa que un simple radio fijo, porque las cajas no son todas del
+// mismo tamaño según lo lejos que esté cada jugador de la cámara).
+function _vedPistaEnPunto(pistas,tRel,px,py,box){
+  const X=n=>box.ox+n*box.dw, Y=n=>box.oy+n*box.dh;
+  let mejor=null, mejorDist=Infinity;
+  (pistas||[]).forEach(pista=>{
+    const centro=_vedCentroPistaEn(pistas,pista.id,tRel);
+    if(!centro) return;
+    const ultima=pista.cajas[pista.cajas.length-1];
+    const tolPx=Math.max(22,((ultima.w||0.05)*box.dw)/2+10);
+    const dist=Math.hypot(px-X(centro.x),py-Y(centro.y));
+    if(dist<=tolPx&&dist<mejorDist){ mejorDist=dist; mejor=pista; }
+  });
+  return mejor;
+}
+
 // ── MODO DIBUJO ────────────────────────────────────────────────────
 function _vedAbrirDibujo(corteId){
   const proyecto=_vedProyectoActual(); const corte=proyecto&&(proyecto.cortes||[]).find(c=>c.id===corteId);
@@ -19079,6 +19565,7 @@ function _vedAbrirDibujo(corteId){
   _vedDibActivo={corteId,herramienta:'flecha',color:'#f85149',trabajo,puntoInicial:null,puntosEnlace:[],seleccionId:null,arrastreForma:null,arrastreResize:null,tiempoT0:0,tiempoDur:null};
   document.getElementById('ved-herramientas-vacio').style.display='none';
   document.getElementById('ved-toolbar').style.display='flex';
+  document.getElementById('ved-deteccion-panel').style.display='flex';
   document.getElementById('ved-btn-terminar-enlace').style.display='none';
   document.querySelectorAll('.ved-tool-btn').forEach(b=>b.classList.toggle('on',b.dataset.tool==='flecha'));
   document.querySelectorAll('.ved-color-sw').forEach(b=>b.classList.toggle('on',b.dataset.color==='#f85149'));
@@ -19090,7 +19577,9 @@ function _vedAbrirDibujo(corteId){
   canvas.onpointerdown=_vedPointerDown;
   canvas.onpointermove=_vedPointerMove;
   canvas.onpointerup=_vedPointerUp;
+  canvas.onpointercancel=_vedPointerUp;
   setTimeout(_vedRedibujarOverlay,50);
+  _vedActualizarEstadoDeteccion();
 }
 function _vedElegirHerramienta(t){
   if(!_vedDibActivo) return;
@@ -19159,6 +19648,16 @@ function _vedTerminarFormaRecienCreada(forma){
 }
 function _vedPointerDown(ev){
   if(!_vedDibActivo) return;
+  // Capturar el puntero en el propio canvas: así, aunque el dedo se
+  // deslice fuera de sus límites antes de levantarlo (muy fácil en móvil,
+  // ya que el canvas queda pegado justo encima de los controles del
+  // reproductor), pointermove/pointerup se siguen entregando AQUÍ y no al
+  // elemento que haya debajo — si no, un trazo que termina fuera del
+  // canvas nunca llega a _vedPointerUp y la forma recién dibujada se
+  // pierde sin guardarse (aunque se viera dibujada un instante en pantalla).
+  if(ev.pointerId!==undefined && ev.target && ev.target.setPointerCapture){
+    try{ ev.target.setPointerCapture(ev.pointerId); }catch(e){}
+  }
   const {px,py}=_vedCoordCanvas(ev);
   const {nx,ny}=_vedCoordNormalizada(ev);
   _vedCancelarPulsacionLarga(); // por si quedó alguna a medias de un toque anterior
@@ -19244,6 +19743,26 @@ function _vedPointerDown(ev){
       _vedDibActivo.trabajo.push(forma);
       _vedTerminarFormaRecienCreada(forma);
     }
+    return;
+  }
+  if(_vedDibActivo.herramienta==='seguirJugador'){
+    // Toca a uno de los jugadores detectados (resaltados en pantalla con
+    // esta herramienta activa, ver _vedRedibujarOverlayTrabajo) para crear
+    // un "foco" que lo siga automáticamente — en vez de cx/cy fijos, guarda
+    // pistaId y _vedResolverForma se encarga de recalcular su posición en
+    // cada instante a partir de las cajas detectadas de esa pista.
+    const proyecto=_vedProyectoActual();
+    const corte=proyecto&&(proyecto.cortes||[]).find(c=>c.id===_vedDibActivo.corteId);
+    const pistas=(corte&&corte.tracking&&corte.tracking.pistas)||[];
+    if(!pistas.length){ toast('Primero pulsa «🔍 Detectar jugadores» arriba para este corte',true); return; }
+    const tRel=video.currentTime-corte.inicio;
+    const pista=_vedPistaEnPunto(pistas,tRel,px,py,box);
+    if(!pista){ toast('Toca sobre uno de los jugadores detectados para que el foco lo siga',true); return; }
+    const centro=_vedCentroPistaEn(pistas,pista.id,tRel);
+    const forma={id:_vedId('d'),tipo:'foco',pistaId:pista.id,cx:centro.x,cy:centro.y,r:0.035,color:_vedColorPorEquipo(pista.equipo),t:_vedDibActivo.tiempoT0||0,dur:_vedDibActivo.tiempoDur===undefined?null:_vedDibActivo.tiempoDur};
+    _vedDibActivo.trabajo.push(forma);
+    _vedTerminarFormaRecienCreada(forma);
+    toast('🎯 Foco siguiendo a este jugador — se moverá solo mientras dure este dibujo');
     return;
   }
   _vedDibActivo.puntoInicial={nx,ny};
@@ -19344,7 +19863,10 @@ function _vedTerminarCadenaPuntos(){
 // saber qué campos desplazar al arrastrarla.
 function _vedPuntosClaveForma(d){
   if(d.tipo==='rect'||d.tipo==='zona') return [{x:d.x,y:d.y},{x:d.x+d.w,y:d.y+d.h}];
-  if(d.tipo==='circulo'||d.tipo==='foco') return [{x:d.cx-d.r,y:d.cy-d.r},{x:d.cx+d.r,y:d.cy+d.r}];
+  if(d.tipo==='circulo'||d.tipo==='foco'){
+    const r=_vedResolverForma(d);
+    return [{x:r.cx-d.r,y:r.cy-d.r},{x:r.cx+d.r,y:r.cy+d.r}];
+  }
   if(d.tipo==='triangulo') return [{x:d.x1,y:d.y1},{x:d.x2,y:d.y2},{x:d.x3,y:d.y3}];
   if(d.tipo==='enlace'||d.tipo==='areaFormacion') return d.puntos||[];
   if(d.tipo==='texto'){ const e=d.escala||1; return [{x:d.x,y:d.y},{x:d.x+0.1*e,y:d.y+0.05*e}]; }
@@ -19361,7 +19883,10 @@ function _vedPuntosClaveForma(d){
 // sobre su tamaño base de fuente/marcador.
 function _vedPuntosTiradorForma(d){
   if(d.tipo==='rect'||d.tipo==='zona') return [{x:d.x+d.w,y:d.y+d.h}];
-  if(d.tipo==='circulo'||d.tipo==='foco') return [{x:d.cx+d.r,y:d.cy}];
+  if(d.tipo==='circulo'||d.tipo==='foco'){
+    const r=_vedResolverForma(d);
+    return [{x:r.cx+d.r,y:r.cy}];
+  }
   if(d.tipo==='triangulo') return [{x:d.x3,y:d.y3}];
   if(d.tipo==='enlace'||d.tipo==='areaFormacion') return (d.puntos||[]).map(p=>({x:p.x,y:p.y}));
   if(d.tipo==='texto'||d.tipo==='jugador'){
@@ -19391,7 +19916,8 @@ function _vedAplicarResize(d,indice,nx,ny){
     d.w=Math.max(0.01,nx-d.x); d.h=Math.max(0.01,ny-d.y); return;
   }
   if(d.tipo==='circulo'||d.tipo==='foco'){
-    d.r=Math.max(0.005,Math.hypot(nx-d.cx,ny-d.cy)); return;
+    const r=_vedResolverForma(d); // si sigue a un jugador, el radio se mide desde su posición ACTUAL, no desde el cx/cy fijo (desactualizado) del foco
+    d.r=Math.max(0.005,Math.hypot(nx-r.cx,ny-r.cy)); return;
   }
   if(d.tipo==='triangulo'){
     d.x3=nx; d.y3=ny; return;
@@ -19412,7 +19938,18 @@ function _vedAplicarResize(d,indice,nx,ny){
 // el tipo de forma, sin tener que mutar cada campo a mano aquí fuera.
 function _vedTrasladarForma(d,dx,dy){
   if(d.tipo==='rect'||d.tipo==='zona'){ d.x+=dx; d.y+=dy; return; }
-  if(d.tipo==='circulo'||d.tipo==='foco'){ d.cx+=dx; d.cy+=dy; return; }
+  if(d.tipo==='circulo'||d.tipo==='foco'){
+    if(d.pistaId){
+      // Mover a mano un foco que estaba siguiendo a un jugador lo
+      // "desengancha": se fija en su posición actual y deja de updater
+      // solo — es la forma más natural de decir "a partir de aquí,
+      // colócalo tú donde quieras" sin tener que buscar un botón aparte.
+      const r=_vedResolverForma(d);
+      d.cx=r.cx; d.cy=r.cy; d.pistaId=null;
+      toast('📍 Este foco ya no sigue al jugador automáticamente (lo has movido a mano)');
+    }
+    d.cx+=dx; d.cy+=dy; return;
+  }
   if(d.tipo==='triangulo'){ d.x1+=dx;d.y1+=dy;d.x2+=dx;d.y2+=dy;d.x3+=dx;d.y3+=dy; return; }
   if(d.tipo==='enlace'||d.tipo==='areaFormacion'){ (d.puntos||[]).forEach(p=>{p.x+=dx;p.y+=dy;}); return; }
   if(d.tipo==='texto'){ d.x+=dx; d.y+=dy; return; }
@@ -19467,7 +20004,8 @@ function _vedBuscarFormaEnPunto(px,py,box){
       const x=X(d.x),y=Y(d.y),w=d.w*box.dw,h=d.h*box.dh;
       if(px>=x-tol&&px<=x+w+tol&&py>=y-tol&&py<=y+h+tol) return d;
     }else if(d.tipo==='circulo'||d.tipo==='foco'){
-      if(Math.hypot(px-X(d.cx),py-Y(d.cy))<=Math.max(d.r*box.dw,0)+tol) return d;
+      const r=_vedResolverForma(d); // un foco en seguimiento se "coge" por donde está AHORA, no por su cx/cy guardado
+      if(Math.hypot(px-X(r.cx),py-Y(r.cy))<=Math.max(d.r*box.dw,0)+tol) return d;
     }else if(d.tipo==='triangulo'){
       const x1=X(d.x1),y1=Y(d.y1),x2=X(d.x2),y2=Y(d.y2),x3=X(d.x3),y3=Y(d.y3);
       const signo=(ax,ay,bx,by,cx,cy)=>(ax-cx)*(by-cy)-(bx-cx)*(ay-cy);
@@ -19529,8 +20067,10 @@ function _vedSeleccionarForma(forma){
   // correspondiente solo para su tipo, y se precarga con su valor actual.
   const wrapTexto=document.getElementById('ved-sel-texto-wrap');
   const wrapNumero=document.getElementById('ved-sel-numero-wrap');
+  const wrapPista=document.getElementById('ved-sel-pista-wrap');
   if(wrapTexto) wrapTexto.style.display=forma.tipo==='texto'?'flex':'none';
   if(wrapNumero) wrapNumero.style.display=forma.tipo==='jugador'?'flex':'none';
+  if(wrapPista) wrapPista.style.display=(forma.tipo==='foco'&&forma.pistaId)?'flex':'none';
   if(forma.tipo==='texto'){
     const inp=document.getElementById('ved-sel-texto-input');
     if(inp) inp.value=forma.texto||'';
@@ -19596,6 +20136,19 @@ function _vedCambiarNumeroSeleccion(){
   if(!d||d.tipo!=='jugador') return;
   const v=document.getElementById('ved-sel-numero-input').value;
   d.numero=(v||'').trim().slice(0,3);
+  _vedRedibujarOverlayTrabajo();
+}
+// Botón "🔓 Dejar de seguir" del panel: fija el foco seleccionado en su
+// posición ACTUAL (resuelta) y le quita pistaId — misma idea que arrastrar
+// la forma a mano (ver _vedTrasladarForma), pero sin tener que arrastrar
+// nada, para cuando solo se quiere "soltarlo" donde ya está.
+function _vedDejarDeSeguirSeleccion(){
+  const d=_vedFormaSeleccionadaActual();
+  if(!d||d.tipo!=='foco'||!d.pistaId) return;
+  const r=_vedResolverForma(d);
+  d.cx=r.cx; d.cy=r.cy; d.pistaId=null;
+  document.getElementById('ved-sel-pista-wrap').style.display='none';
+  toast('📍 Este foco ya no sigue al jugador automáticamente');
   _vedRedibujarOverlayTrabajo();
 }
 // ── Control de "cuándo se ve" cada forma (aparece en un momento del
@@ -19778,6 +20331,38 @@ function _vedRedibujarOverlayTrabajo(formaEnCurso){
     const forma=_vedDibActivo.trabajo.find(d=>d.id===_vedDibActivo.seleccionId);
     if(forma) _vedDibujarResaltado(canvas.getContext('2d'),forma,box);
   }
+  // Con la herramienta "🎯 Seguir jugador" activa, se resaltan los
+  // jugadores ya detectados (si los hay) para saber a cuál tocar — fuera
+  // de esa herramienta no se dibuja nada de esto, para no ensuciar el
+  // resto de herramientas con cajas que no pintan nada ahí.
+  if(_vedDibActivo.herramienta==='seguirJugador'){
+    const proyecto=_vedProyectoActual();
+    const corte=proyecto&&(proyecto.cortes||[]).find(c=>c.id===_vedDibActivo.corteId);
+    const pistas=(corte&&corte.tracking&&corte.tracking.pistas)||[];
+    if(pistas.length) _vedDibujarPistasDetectadas(canvas.getContext('2d'),box,pistas,video.currentTime-corte.inicio);
+  }
+}
+// Dibuja un resaltado translúcido (coloreado por equipo) sobre cada
+// jugador detectado en el instante tRel — solo visual, no se guarda en
+// ningún sitio; se recalcula cada vez a partir de corte.tracking.
+function _vedDibujarPistasDetectadas(ctx,box,pistas,tRel){
+  const X=n=>box.ox+n*box.dw, Y=n=>box.oy+n*box.dh;
+  ctx.save();
+  pistas.forEach(pista=>{
+    const centro=_vedCentroPistaEn(pistas,pista.id,tRel);
+    if(!centro) return;
+    const ultima=pista.cajas[pista.cajas.length-1];
+    const w=(ultima.w||0.05)*box.dw, h=(ultima.h||0.12)*box.dh;
+    const col=_vedColorPorEquipo(pista.equipo);
+    const x=X(centro.x)-w/2, y=Y(centro.y)-h/2;
+    ctx.strokeStyle=col; ctx.lineWidth=2; ctx.setLineDash([5,3]);
+    ctx.strokeRect(x,y,w,h);
+    ctx.setLineDash([]);
+    ctx.fillStyle=col;
+    const r=5;
+    ctx.beginPath(); ctx.arc(X(centro.x),Y(centro.y)-h/2-8,r,0,Math.PI*2); ctx.fill();
+  });
+  ctx.restore();
 }
 function _vedDeshacerDibujo(){
   if(!_vedDibActivo) return;
@@ -19812,9 +20397,10 @@ function _vedSalirModoDibujo(){
   document.getElementById('ved-btn-terminar-enlace').style.display='none';
   document.getElementById('ved-seleccion-forma').style.display='none';
   document.getElementById('ved-tiempo-panel').style.display='none';
+  document.getElementById('ved-deteccion-panel').style.display='none';
   const canvas=document.getElementById('ved-canvas');
   canvas.classList.remove('ved-canvas-activa');
-  canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=null;
+  canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=null;
   _vedRedibujarOverlay();
 }
 function _vedCancelarDibujo(){ _vedSalirModoDibujo(); }
@@ -19934,14 +20520,19 @@ async function _vedExportarCortes(items){
     const chunks=[];
     rec.ondataavailable=e=>{ if(e.data&&e.data.size) chunks.push(e.data); };
 
-    let rafId=null, dibujosActuales=[], corteInicioActual=0, videoActivo=primero.video;
+    let rafId=null, dibujosActuales=[], pistasActuales=[], corteInicioActual=0, videoActivo=primero.video;
     let boxActivo={dw:canvas.width,dh:canvas.height,ox:0,oy:0};
     function pintarFrame(){
       ctx.clearRect(0,0,canvas.width,canvas.height);
       ctx.drawImage(videoActivo,boxActivo.ox,boxActivo.oy,boxActivo.dw,boxActivo.dh);
       const tRel=videoActivo.currentTime-corteInicioActual;
+      // Aquí NO vale el modo "automático" de _vedResolverForma (que lee el
+      // corte abierto en el editor en vivo): la exportación usa su PROPIO
+      // <video> fuera de pantalla y puede recorrer varios cortes/proyectos
+      // distintos del que esté abierto en ese momento, así que se le pasan
+      // tRel y las pistas de ESTE corte de forma explícita.
       _vedDibujosVisiblesEn(dibujosActuales,tRel).forEach(d=>{
-        try{ _vedDibujarForma(ctx,d,boxActivo); }
+        try{ _vedDibujarForma(ctx,_vedResolverForma(d,tRel,pistasActuales),boxActivo); }
         catch(e){ console.warn('Error dibujando una forma durante la exportación, se omite:',e); }
       });
       rafId=requestAnimationFrame(pintarFrame);
@@ -19977,6 +20568,7 @@ async function _vedExportarCortes(items){
       videoActivo=entry.video;
       boxActivo=_vedLetterbox(canvas.width,canvas.height,entry.vw,entry.vh);
       dibujosActuales=par.corte.dibujos||[];
+      pistasActuales=(par.corte.tracking&&par.corte.tracking.pistas)||[];
       corteInicioActual=par.corte.inicio;
       await irA(videoActivo,par.corte.inicio);
       await reproducirHasta(videoActivo,par.corte.fin);
