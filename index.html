@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title id="page-title">Scoutdrive</title>
-<meta name="app-version" content="2026-12-22-5">
+<meta name="app-version" content="2026-12-22-7">
 
 <!-- ── AUTO-ACTUALIZACIÓN — comprueba si hay una versión más reciente
      publicada (al abrir la app y cada vez que se vuelve a ella tras
@@ -2366,7 +2366,7 @@ body.solo-lectura .ed-panel-form {
     <div class="ved-herramientas-vacio" id="ved-herramientas-vacio">🎨 Las herramientas de dibujo aparecen aquí.<br>Pulsa «✏️ Dibujar» en uno de los cortes de la izquierda para empezar.</div>
     <!-- Detección automática de jugadores (tracking) — aplica solo al corte que se esté dibujando -->
     <div class="ved-toolbar" id="ved-deteccion-panel" style="display:none;margin-bottom:8px">
-      <button class="btn b-lila b-sm" id="ved-btn-detectar-jugadores" onclick="_vedDetectarJugadoresCorte(_vedDibActivo&&_vedDibActivo.corteId)" title="Analiza este corte con un detector de personas que corre en tu propio navegador (IA ligera, sin servidor) y agrupa a los jugadores detectados en 2 equipos por el color de su camiseta">🔍 Detectar jugadores</button>
+      <button class="btn b-lila b-sm" id="ved-btn-detectar-jugadores" onclick="_vedDetectarJugadoresCorte(_vedDibActivo&&_vedDibActivo.corteId)" title="Analiza este corte con un detector de personas que corre en tu propio navegador (IA, sin servidor — la primera vez tarda algo más en cargar) y agrupa a los jugadores detectados en 2 equipos por el color de su camiseta">🔍 Detectar jugadores</button>
       <span id="ved-estado-deteccion" style="font-size:10.5px;color:var(--gris)">Sin detectar todavía en este corte</span>
       <span style="font-size:9.5px;color:var(--gris);margin-left:auto;max-width:260px;text-align:right">Aproximado: detecta personas, no dorsales, y puede confundirse con público/árbitro</span>
     </div>
@@ -19294,9 +19294,21 @@ function _vedRedibujarOverlayEnTiempo(corte,tRel){
 // los entornos). En producción, con un navegador normal, nunca está
 // definida esa variable y se usa siempre el modelo real.
 const _VED_DETECCION_INTERVALO=0.4; // segundos entre fotogramas muestreados
-const _VED_DETECCION_SCORE_MIN=0.4; // confianza mínima del detector para contar como "persona"
-const _VED_DETECCION_DIST_EMPAREJAR=0.1; // distancia normalizada máxima para considerar que es "el mismo jugador" entre dos muestras
+const _VED_DETECCION_SCORE_MIN=0.4; // confianza mínima (nuestro filtro) para contar como "persona"
+const _VED_DETECCION_SCORE_MIN_MODELO=0.3; // confianza mínima que se le pide al PROPIO modelo (más baja que la nuestra, para no perder candidatos válidos antes de que lleguemos a filtrar nosotros)
+const _VED_DETECCION_MAX_CAJAS=60; // tope de cajas que devuelve el modelo por fotograma, de TODAS las clases (el valor por defecto de la librería es solo 20, y en una escena con público/publicidad de fondo esas 20 "mejores" pueden no incluir a varios jugadores reales)
+const _VED_DETECCION_DIST_EMPAREJAR=0.1; // distancia normalizada máxima para considerar "el mismo jugador" entre dos muestras CUANDO se fuerza explícitamente (pruebas); en detección real se adapta al tamaño de cada pista, ver _vedEmparejarDetecciones
 const _VED_DETECCION_FALLOS_MAX=3; // muestras seguidas sin detectarlo antes de dar la pista por terminada
+// Límites geométricos para descartar una "persona" detectada que en
+// realidad no lo es — visto en pruebas de usuario reales: el detector
+// genérico (no entrenado para fútbol) a veces confunde un grupo de
+// público, una valla publicitaria o una zona de sombra con una "persona"
+// enorme que ocupa medio campo, lo cual es mucho más dañino para el
+// seguimiento posterior que perder algún jugador suelto (ver
+// _vedCajaEsPlausible).
+const _VED_DETECCION_ANCHO_MAX=0.22; // ancho normalizado máximo plausible
+const _VED_DETECCION_ALTO_MAX=0.65; // alto normalizado máximo plausible
+const _VED_DETECCION_RATIO_MIN=1.05; // alto/ancho mínimo — de pie, una persona siempre es más alta que ancha
 let _vedModeloDeteccionPromesa=null;
 function _vedCargarModeloDeteccion(){
   if(window.__vedDetectorFake) return Promise.resolve(window.__vedDetectorFake);
@@ -19309,10 +19321,165 @@ function _vedCargarModeloDeteccion(){
     });
     if(typeof tf==='undefined') await cargarScript('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js');
     if(typeof cocoSsd==='undefined') await cargarScript('https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js');
-    return await cocoSsd.load({base:'lite_mobilenet_v2'});
+    // "mobilenet_v2" (en vez de "lite_mobilenet_v2") es más lento de cargar
+    // y de ejecutar, pero bastante más preciso — dado que la detección es
+    // bajo demanda (el usuario pulsa un botón y ya se avisa de que "puede
+    // tardar"), merece la pena pagar ese coste por mejor calidad, que es
+    // justo lo que se pidió al ver fallos de detección con el modelo ligero.
+    return await cocoSsd.load({base:'mobilenet_v2'});
   })();
   return _vedModeloDeteccionPromesa;
 }
+// ¿Es geométricamente plausible que esta caja (ancho/alto normalizados)
+// sea una persona de pie/corriendo? Descarta cajas absurdamente grandes
+// (casi todo el ancho o alto del fotograma) o más anchas que altas —
+// función pura para poder probarla con datos sintéticos.
+function _vedCajaEsPlausible(w,h){
+  if(w>_VED_DETECCION_ANCHO_MAX||h>_VED_DETECCION_ALTO_MAX) return false;
+  if(h<w*_VED_DETECCION_RATIO_MIN) return false;
+  return true;
+}
+
+// ── ENMASCARAR EL CÉSPED (descartar público/publicidad por posición) ──
+// Segunda ronda de mejoras tras ver, con un vídeo real de usuario, que una
+// valla publicitaria/zona de público podía colarse como "persona" gigante.
+// _vedCajaEsPlausible ya descarta formas geométricamente imposibles, pero
+// un cartel o un grupo de público con una silueta razonable (ni enorme ni
+// más ancho que alto) puede seguir coincidiendo con el patrón de una
+// persona. Este filtro, en cambio, no mira la FORMA sino la POSICIÓN: solo
+// cuentan los jugadores con los pies dentro (o cerca) del césped — nada
+// de entrenar un modelo nuevo, es análisis de color clásico sobre los
+// propios píxeles del fotograma, así que funciona sin descargar nada
+// adicional ni depender de red.
+//
+// Idea: en el encuadre habitual de un partido, el césped SIEMPRE toca el
+// borde inferior del vídeo (la cámara mira el campo desde las gradas), y
+// el público/las vallas/los árboles de fondo quedan por ENCIMA de él,
+// separados por la propia grada o valla (que no es verde). Por eso no
+// basta con "¿es este píxel verde?" — un árbol detrás de la grada también
+// lo es, pero no es césped de juego. Se calcula qué región verde está
+// REALMENTE conectada al borde inferior (inundación/flood-fill), y de ahí
+// sale un "horizonte" por columna: la fila más alta de césped de verdad en
+// cada franja vertical. Un jugador cuenta si sus pies caen en o por debajo
+// de ese horizonte en su columna.
+const _VED_CESPED_COLS=32, _VED_CESPED_FILAS=18; // rejilla de análisis — barata y de sobra para esto
+const _VED_CESPED_RACHA_MIN=2; // celdas verdes contiguas mínimas en una columna para contar como "franja de césped" (menos que esto, ruido)
+const _VED_CESPED_SUAVIZADO_RADIO=3; // columnas vecinas a cada lado para la mediana que descarta columnas sueltas "despistadas" (árboles de fondo, un reflejo...)
+const _VED_CESPED_COBERTURA_MIN=0.3; // si no se identifica césped con confianza en al menos este % de columnas, no se filtra nada (mejor pecar de permisivo que descartar jugadores de verdad por un encuadre atípico donde el truco del color no funcione)
+const _VED_CESPED_TOLERANCIA_FILAS=1.5; // margen (en filas de rejilla) por encima del horizonte — tolera líneas del campo, sombras, calas de tierra, saltos
+// ¿Es este color (0-255 por canal) de césped? El verde debe dominar
+// claramente sobre rojo y azul — ni una sombra casi negra ni un blanco
+// saturado (líneas pintadas, petos claros, camisetas blancas) cuentan.
+// Deliberadamente permisivo en luminosidad (el césped real cambia mucho de
+// tono con el sol/las sombras/el tipo de hierba) pero estricto en que el
+// verde DOMINE sobre los otros dos canales.
+function _vedEsColorCesped(r,g,b){
+  return g>r*1.08 && g>b*1.05 && g>35 && (r+g+b)<700;
+}
+// Muestrea una rejilla de colores (cols×filas) a partir de los píxeles
+// crudos de un ImageData (Uint8ClampedArray), tomando el píxel central de
+// cada celda — mucho más barato que recorrer el fotograma entero a resolución completa.
+function _vedMuestrearGridColores(datos,anchoImg,altoImg,cols,filas){
+  const grid=[];
+  for(let fila=0;fila<filas;fila++){
+    const row=[];
+    for(let col=0;col<cols;col++){
+      const px=Math.min(anchoImg-1,Math.max(0,Math.round((col+0.5)*anchoImg/cols)));
+      const py=Math.min(altoImg-1,Math.max(0,Math.round((fila+0.5)*altoImg/filas)));
+      const i=(py*anchoImg+px)*4;
+      row.push({r:datos[i],g:datos[i+1],b:datos[i+2]});
+    }
+    grid.push(row);
+  }
+  return grid;
+}
+// A partir de una rejilla YA clasificada verde/no-verde (booleanos, fila 0
+// = arriba del todo), calcula el "horizonte" del césped por columna —
+// función PURA (sin canvas/imágenes de por medio), para poder probarla con
+// rejillas inventadas.
+//
+// OJO, lección aprendida probando con un fotograma de partido de verdad:
+// la primera versión de esto asumía que el césped SIEMPRE toca el borde
+// inferior del vídeo (e inundaba desde ahí) — pero en la práctica, entre la
+// cámara (en la grada) y el césped suele haber pista de atletismo, banquillo
+// o valla publicitaria, así que el césped de verdad NO llega al borde de
+// abajo del todo y esa inundación no encontraba nada (cobertura casi nula,
+// se acababa sin filtrar nada). En vez de eso: por cada columna se busca la
+// RACHA contigua de celdas verdes más larga (con un mínimo de celdas, para
+// ignorar un par de píxeles verdes sueltos de ruido) — así no hace falta
+// que esté "conectada" a ningún borde en concreto, basta con ser la franja
+// verde más consistente de esa columna. Para que un trozo de árbol de fondo
+// aislado no cuele como si fuera césped, se suaviza con la MEDIANA de una
+// ventana de columnas vecinas: el horizonte real del césped cambia poco a
+// poco de una columna a la siguiente (por la perspectiva de cámara), un
+// despiste puntual de una sola columna no.
+//
+// Devuelve {horizontePorColumna, cobertura} — horizontePorColumna[c] es la
+// fila más alta de la franja de césped identificada en esa columna, o null
+// si no se encontró ninguna con confianza; cobertura es la fracción de
+// columnas con un valor no-null.
+function _vedHorizonteCesped(esVerde){
+  const filas=esVerde.length, cols=filas?esVerde[0].length:0;
+  const candidatoPorColumna=new Array(cols).fill(null);
+  for(let c=0;c<cols;c++){
+    let mejorLen=0, mejorTop=null, actualTop=null, actualLen=0;
+    for(let f=0;f<filas;f++){
+      if(esVerde[f][c]){
+        if(actualLen===0) actualTop=f;
+        actualLen++;
+      }else{
+        if(actualLen>mejorLen){ mejorLen=actualLen; mejorTop=actualTop; }
+        actualLen=0;
+      }
+    }
+    if(actualLen>mejorLen){ mejorLen=actualLen; mejorTop=actualTop; } // racha que llega hasta la última fila
+    candidatoPorColumna[c]=(mejorLen>=_VED_CESPED_RACHA_MIN)?mejorTop:null;
+  }
+  const horizontePorColumna=new Array(cols).fill(null);
+  for(let c=0;c<cols;c++){
+    const vecinos=[];
+    for(let d=-_VED_CESPED_SUAVIZADO_RADIO;d<=_VED_CESPED_SUAVIZADO_RADIO;d++){
+      const cc=c+d;
+      if(cc>=0&&cc<cols&&candidatoPorColumna[cc]!=null) vecinos.push(candidatoPorColumna[cc]);
+    }
+    if(!vecinos.length) continue;
+    vecinos.sort((a,b)=>a-b);
+    horizontePorColumna[c]=vecinos[Math.floor(vecinos.length/2)]; // mediana
+  }
+  const cols_con_valor=horizontePorColumna.filter(h=>h!=null);
+  const cobertura=cols?cols_con_valor.length/cols:0;
+  // Mediana GLOBAL de todas las columnas con valor — de respaldo para una
+  // columna sin césped propio identificado (p.ej. tapada por un poste de
+  // cámara, un banderín, una esquina oscura…). Sin esto, esa columna se
+  // quedaría sin filtrar NADA en toda su altura — incluyendo justo la
+  // grada/público que hay por encima del césped en esa misma franja — que
+  // es exactamente el hueco que se vio al probar con un fotograma de
+  // partido real: media imagen sin ninguna columna con césped identificado
+  // (por un banquillo/valla tapando la vista) se colaba entera sin filtro.
+  let medianaGlobal=null;
+  if(cols_con_valor.length){
+    const ordenado=cols_con_valor.slice().sort((a,b)=>a-b);
+    medianaGlobal=ordenado[Math.floor(ordenado.length/2)];
+  }
+  return {horizontePorColumna,cobertura,medianaGlobal,filas,cols};
+}
+// ¿Cae este punto normalizado (nx,ny, 0..1) dentro del césped, según un
+// horizonte ya calculado? Con cobertura insuficiente en TODO el fotograma,
+// se deja pasar (fail-open) — mejor no filtrar nada que descartar
+// jugadores de verdad por un encuadre donde el truco del color no haya
+// funcionado bien. Si solo la columna de este punto en concreto no tiene
+// valor propio (pero el resto del fotograma sí), se usa la mediana GLOBAL
+// del fotograma como mejor estimación disponible, en vez de dejar pasar
+// esa columna entera sin ningún filtro.
+function _vedPuntoDentroDeCesped(horizonte,nx,ny){
+  if(!horizonte||horizonte.cobertura<_VED_CESPED_COBERTURA_MIN) return true;
+  const col=Math.min(horizonte.cols-1,Math.max(0,Math.floor(nx*horizonte.cols)));
+  const h=horizonte.horizontePorColumna[col]!=null?horizonte.horizontePorColumna[col]:horizonte.medianaGlobal;
+  if(h==null) return true;
+  const filaPunto=Math.max(0,Math.min(1,ny))*horizonte.filas;
+  return filaPunto>=h-_VED_CESPED_TOLERANCIA_FILAS;
+}
+
 // Busca un punto del vídeo y espera a que el fotograma esté de verdad ahí
 // antes de seguir — con la misma protección que ya usa la exportación
 // (_vedExportarCortes/irA): si ya está (más o menos) en ese instante, no
@@ -19356,18 +19523,36 @@ function _vedDistRgb(a,b){ return Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]); }
 // {emparejadas:[{indicePista,deteccion}], sinEmparejar:[deteccion,...]} —
 // función pura (sin tocar nada fuera de sus argumentos), para poder
 // probarla a mano con datos inventados.
+//
+// distMax es OPCIONAL: si se pasa explícito, se usa tal cual como un
+// radio fijo igual para todas las pistas (así es como lo ejercitan las
+// pruebas con datos sintéticos, para que sigan siendo deterministas). En
+// uso real (sin pasarlo) el umbral se ADAPTA al tamaño de la propia caja
+// de cada pista: un jugador cerca de la cámara (caja grande) se puede
+// desplazar más distancia normalizada entre muestras sin dejar de ser "el
+// mismo", mientras que uno lejano (caja pequeña, donde además suele haber
+// más jugadores apretados en poco espacio de pantalla) necesita un umbral
+// más ajustado para no "robarle" la pista a un jugador distinto que pasa
+// cerca — justo el tipo de confusión que hacía poco fiable el seguimiento
+// con un radio fijo igual para todos. Además de la distancia, penaliza un
+// cambio de tamaño brusco entre muestras consecutivas (otra señal de que
+// probablemente sea OTRO jugador, no el mismo que se ha acercado/alejado
+// de golpe en una sola muestra).
 function _vedEmparejarDetecciones(pistasActivas,detecciones,distMax){
-  distMax=distMax==null?_VED_DETECCION_DIST_EMPAREJAR:distMax;
   const usadas=new Set();
   const emparejadas=[];
   const sinEmparejar=[];
   detecciones.forEach(det=>{
-    let mejor=-1, mejorDist=Infinity;
+    let mejor=-1, mejorCoste=Infinity;
     pistasActivas.forEach((pista,i)=>{
       if(usadas.has(i)) return;
       const ultima=pista.cajas[pista.cajas.length-1];
       const dist=Math.hypot(ultima.x-det.cx,ultima.y-det.cy);
-      if(dist<mejorDist&&dist<distMax){ mejorDist=dist; mejor=i; }
+      const umbral=distMax!=null?distMax:Math.max(0.045,Math.hypot(ultima.w||0.05,ultima.h||0.12)*0.9);
+      if(dist>=umbral) return;
+      const difTam=Math.abs((det.w||0)-(ultima.w||0))+Math.abs((det.h||0)-(ultima.h||0));
+      const coste=dist+difTam*0.5;
+      if(coste<mejorCoste){ mejorCoste=coste; mejor=i; }
     });
     if(mejor>=0){ usadas.add(mejor); emparejadas.push({indicePista:mejor,deteccion:det}); }
     else sinEmparejar.push(det);
@@ -19454,7 +19639,28 @@ async function _vedDetectarJugadoresCorte(corteId){
     for(let t=0;t<=duracion;t+=_VED_DETECCION_INTERVALO){
       await _vedBuscarEnVideo(video,corte.inicio+t);
       ctxTmp.drawImage(video,0,0,canvasTmp.width,canvasTmp.height);
-      const predicciones=await modelo.detect(canvasTmp);
+      // Horizonte del césped de ESTE fotograma (ver la sección "ENMASCARAR
+      // EL CÉSPED" más arriba) — se omite con el detector falso de pruebas
+      // (window.__vedDetectorFake), porque ahí el vídeo de prueba no es un
+      // partido de verdad y no tiene sentido que su color decida nada; el
+      // algoritmo del horizonte en sí se prueba aparte con rejillas
+      // inventadas, no a través de este flujo completo.
+      let horizonteCesped=null;
+      if(!window.__vedDetectorFake){
+        const datosFrame=ctxTmp.getImageData(0,0,canvasTmp.width,canvasTmp.height).data;
+        const gridColores=_vedMuestrearGridColores(datosFrame,canvasTmp.width,canvasTmp.height,_VED_CESPED_COLS,_VED_CESPED_FILAS);
+        const gridVerde=gridColores.map(row=>row.map(c=>_vedEsColorCesped(c.r,c.g,c.b)));
+        horizonteCesped=_vedHorizonteCesped(gridVerde);
+      }
+      // maxNumBoxes/minScore explícitos: el valor por defecto de la
+      // librería (20 cajas, de TODAS las clases) se queda corto en una
+      // escena con público/publicidad de fondo — antes de llegar a
+      // quedarnos solo con las de clase "person", esas 20 "mejores" podían
+      // no incluir a varios jugadores reales. Se pide un umbral de
+      // confianza más bajo al propio modelo (_VED_DETECCION_SCORE_MIN_MODELO)
+      // y es NUESTRO filtro (_VED_DETECCION_SCORE_MIN) el que de verdad
+      // decide qué se queda.
+      const predicciones=await modelo.detect(canvasTmp,_VED_DETECCION_MAX_CAJAS,_VED_DETECCION_SCORE_MIN_MODELO);
       const detecciones=(predicciones||[])
         .filter(p=>p.class==='person'&&(p.score==null||p.score>=_VED_DETECCION_SCORE_MIN))
         .map(p=>{
@@ -19464,7 +19670,13 @@ async function _vedDetectarJugadoresCorte(corteId){
             w:bw/canvasTmp.width, h:bh/canvasTmp.height,
             color:_vedColorMedioCamiseta(ctxTmp,bx,by,bw,bh),
           };
-        });
+        })
+        // Descarta cajas "persona" geométricamente inverosímiles (casi todo
+        // el fotograma, o más anchas que altas) — ver _vedCajaEsPlausible.
+        .filter(d=>_vedCajaEsPlausible(d.w,d.h))
+        // Descarta detecciones cuyos PIES (centro inferior de la caja) caen
+        // fuera del césped — ver _vedPuntoDentroDeCesped/_vedHorizonteCesped.
+        .filter(d=>_vedPuntoDentroDeCesped(horizonteCesped,d.cx,d.cy+d.h/2));
       const {emparejadas,sinEmparejar}=_vedEmparejarDetecciones(pistasActivas,detecciones);
       const emparejadasPorIndice=new Set(emparejadas.map(e=>e.indicePista));
       emparejadas.forEach(({indicePista,deteccion})=>{
