@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title id="page-title">Scoutdrive</title>
-<meta name="app-version" content="2026-12-23-1">
+<meta name="app-version" content="2026-12-23-2">
 
 <!-- ── AUTO-ACTUALIZACIÓN — comprueba si hay una versión más reciente
      publicada (al abrir la app y cada vez que se vuelve a ella tras
@@ -969,7 +969,14 @@ body.ad-banner-activo .partidos-wrap{padding-bottom:64px;}
 .goles-grupo-liga{margin-bottom:18px;border:1px solid var(--border);border-radius:10px;overflow:hidden;}
 .goles-grupo-liga+.goles-grupo-liga{margin-top:18px;}
 .goles-grupo-liga-hdr{padding:8px 12px;background:var(--bg3);font-size:12px;font-weight:800;
-  color:var(--blanco);border-bottom:1px solid var(--border);}
+  color:var(--blanco);border-bottom:1px solid var(--border);cursor:pointer;user-select:none;
+  display:flex;align-items:center;gap:6px;}
+.goles-grupo-liga-hdr:hover{background:var(--bg4,#2a2f3a);}
+.goles-grupo-liga.colapsada .goles-grupo-liga-hdr{border-bottom:none;}
+/* Caja con alto máximo y scroll propio — así una liga con muchos goles no
+   empuja la sección "🎬 Vídeos de los goles" muy abajo en la página (cada
+   liga, además, se puede plegar tocando su título; ver renderGolesView). */
+#goles-tabla-wrap{max-height:480px;overflow-y:auto;border-radius:10px;}
 
 /* Galería clips mejorada */
 .eclips-section{padding:14px 16px;border-bottom:1px solid var(--border);overflow:hidden;}
@@ -2358,7 +2365,7 @@ body.solo-lectura .ed-panel-form {
       </div>
       <button class="btn b-ghost b-sm" onclick="_vedCapturarFotograma()" title="Descarga una imagen (PNG) del fotograma actual con los dibujos que se vean en este instante">📸 Capturar fotograma</button>
     </div>
-    <p style="font-size:9.5px;color:var(--gris);margin:-4px 0 8px" title="Espacio: play/pausa · ←/→: ±5s · I/O: marcar inicio/fin · Doble toque sobre el vídeo: marca inicio y, con otro doble toque, el fin · Mientras dibujas: 1-9 y 0 eligen herramienta, T/R/J Texto/Regla/Jugador, E Editar forma, S Seguir jugador (tras detectar), M Seguimiento manual (arrastra en directo), Supr borra la forma seleccionada · Mantén pulsada una forma para borrarla">⌨️ Atajos: Espacio play/pausa · ←/→ ±5s · I/O marca inicio/fin · 📱 doble toque en el vídeo marca inicio/fin · (dibujando) 1-9/0 herramienta · T/R/J Texto/Regla/Jugador · E Editar · S Seguir jugador · M Seguimiento manual · Supr borra · mantener pulsado borra</p>
+    <p style="font-size:9.5px;color:var(--gris);margin:-4px 0 8px" title="Espacio: play/pausa · ←/→: ±5s · I/O: marcar inicio/fin · Doble toque sobre el vídeo: marca inicio y, con otro doble toque, el fin · Mientras dibujas: 1-9 y 0 eligen herramienta, T/R/J Texto/Regla/Jugador, E Editar forma, S Seguir jugador (tras detectar), M Seguimiento manual (arrastra en directo), N Ninguna (no dibuja y deja hacer scroll), P Pausa editada (congela el vídeo unos segundos ahí para dibujar encima, también en el vídeo exportado), Supr borra la forma seleccionada · Mantén pulsada una forma para borrarla">⌨️ Atajos: Espacio play/pausa · ←/→ ±5s · I/O marca inicio/fin · 📱 doble toque en el vídeo marca inicio/fin · (dibujando) 1-9/0 herramienta · T/R/J Texto/Regla/Jugador · E Editar · S Seguir jugador · M Seguimiento manual · N Ninguna · P Pausa editada · Supr borra · mantener pulsado borra</p>
     </div><!-- /ved-ed-col-video -->
 
     <div class="ved-ed-col-herramientas">
@@ -2389,8 +2396,10 @@ body.solo-lectura .ed-panel-form {
       <button class="ved-tool-btn" data-tool="texto" onclick="_vedElegirHerramienta('texto')">🔤 Texto</button>
       <button class="ved-tool-btn" data-tool="regla" onclick="_vedElegirHerramienta('regla')" title="Mide una distancia aproximada sobre el campo — calíbrala la primera vez con una medida real conocida">📏 Regla</button>
       <button class="ved-tool-btn" data-tool="jugador" onclick="_vedElegirHerramienta('jugador')" title="Coloca un marcador con el dorsal de un jugador">🔢 Jugador</button>
+      <button class="ved-tool-btn" data-tool="pausa" onclick="_vedElegirHerramienta('pausa')" title="Toca el vídeo en el instante donde quieras congelarlo: se para ahí los segundos que elijas (editable luego en el panel de abajo) para que puedas dibujar/escribir sobre ese fotograma, y después el vídeo sigue normal. La pausa se incluye también al exportar el vídeo">⏸ Pausa editada</button>
       <div class="ved-toolbar-sep"></div>
       <button class="ved-tool-btn" data-tool="editar" onclick="_vedElegirHerramienta('editar')" title="Toca una forma ya dibujada para cambiarle el color, moverla o borrarla">🖱️ Editar forma</button>
+      <button class="ved-tool-btn" data-tool="ninguna" onclick="_vedElegirHerramienta('ninguna')" title="No dibuja nada (como «Editar forma») y además deja hacer scroll con el dedo sobre el vídeo en vez de bloquearlo — para moverte por la pantalla y tocar los elementos sin arriesgarte a crear un dibujo sin querer, al estilo Metrica/OnceSport">✋ Ninguna</button>
       <button class="btn b-azul b-sm" id="ved-btn-terminar-enlace" style="display:none" onclick="_vedTerminarCadenaPuntos()">✓ Terminar enlace</button>
       <div class="ved-toolbar-sep"></div>
       <div class="ved-color-sw on" style="background:#f85149" data-color="#f85149" onclick="_vedElegirColor('#f85149',this)"></div>
@@ -2422,6 +2431,11 @@ body.solo-lectura .ed-panel-form {
       </span>
       <span id="ved-sel-numero-wrap" style="display:none;align-items:center;gap:5px">
         <input type="text" id="ved-sel-numero-input" placeholder="Nº" maxlength="3" style="width:50px" onchange="_vedCambiarNumeroSeleccion()">
+      </span>
+      <span id="ved-sel-pausa-wrap" style="display:none;align-items:center;gap:5px">
+        <span style="font-size:10.5px;color:var(--gris)">⏸ Congela</span>
+        <input type="number" id="ved-sel-pausa-input" min="0.5" step="0.5" style="width:55px" onchange="_vedCambiarDuracionPausaSeleccion()">
+        <span style="font-size:10.5px;color:var(--gris)">s</span>
       </span>
       <span id="ved-sel-pista-wrap" style="display:none;align-items:center;gap:6px">
         <span style="font-size:10.5px;color:var(--lila,#bc8cff)">🎯 Siguiendo a un jugador</span>
@@ -16023,6 +16037,24 @@ function _golesFiltrados(){
   });
 }
 
+// ── Plegar/desplegar cada grupo de liga en "🥅 Goles" (ver
+// renderGolesView) — igual que las carpetas de fase de Edición de vídeo:
+// tocar el título pliega/despliega esa liga. Se guarda en localStorage
+// (no depende de ningún proyecto de vídeo concreto, a diferencia de
+// proyecto.carpetasColapsadas) para que el estado persista entre
+// sesiones. Pensado para que una liga con muchos goles no obligue a
+// desplazarse una barbaridad para llegar a la sección de vídeos de abajo.
+const GOLES_LIGAS_COLAPSADAS_KEY='scout_goles_ligas_colapsadas_v1';
+function _golesLigasColapsadas(){
+  try{ return new Set(JSON.parse(localStorage.getItem(GOLES_LIGAS_COLAPSADAS_KEY)||'[]')); }
+  catch(e){ return new Set(); }
+}
+function _golesToggleLiga(liga){
+  const set=_golesLigasColapsadas();
+  if(set.has(liga)) set.delete(liga); else set.add(liga);
+  localStorage.setItem(GOLES_LIGAS_COLAPSADAS_KEY,JSON.stringify([...set]));
+  renderGolesView();
+}
 /** Fila <tr> de la tabla de "🥅 Goles" — extraída de renderGolesView()
  *  para poder reutilizarla al pintar cada grupo de liga por separado. */
 function _golFilaHTML(g){
@@ -16063,16 +16095,18 @@ function renderGolesView(){
     grupos.get(liga).push(g);
   });
   const ligasOrdenadas=[...grupos.keys()].sort((a,b)=>a.localeCompare(b,'es'));
+  const colapsadas=_golesLigasColapsadas();
   wrap.innerHTML=ligasOrdenadas.map(liga=>{
     const filas=grupos.get(liga);
-    return `<div class="goles-grupo-liga">
-      <div class="goles-grupo-liga-hdr">🏆 ${eH(liga)} <span style="font-weight:400;color:var(--gris2)">· ${filas.length} gol${filas.length!==1?'es':''}</span></div>
-      <table class="tg-v2">
+    const colapsada=colapsadas.has(liga);
+    return `<div class="goles-grupo-liga${colapsada?' colapsada':''}">
+      <div class="goles-grupo-liga-hdr" data-liga="${eH(liga)}" onclick="_golesToggleLiga(this.dataset.liga)">${colapsada?'▶':'▼'} 🏆 ${eH(liga)} <span style="font-weight:400;color:var(--gris2)">· ${filas.length} gol${filas.length!==1?'es':''}</span></div>
+      ${colapsada?'':`<table class="tg-v2">
         <thead><tr>
           <th>Jugador</th><th>Equipo</th><th>Rival</th><th>Min</th><th>Origen</th><th>Subtipo</th><th>Portero</th><th>Asist.</th><th>Penalti</th><th>Fuente</th>
         </tr></thead>
         <tbody>${filas.map(_golFilaHTML).join('')}</tbody>
-      </table>
+      </table>`}
     </div>`;
   }).join('');
   renderGolesClipsView();
@@ -18650,6 +18684,8 @@ function _vedTeclaGlobal(ev){
   if(ev.key==='e'||ev.key==='E'){ if(_vedDibActivo){ ev.preventDefault(); _vedElegirHerramienta('editar'); } return; }
   if(ev.key==='s'||ev.key==='S'){ if(_vedDibActivo){ ev.preventDefault(); _vedElegirHerramienta('seguirJugador'); } return; }
   if(ev.key==='m'||ev.key==='M'){ if(_vedDibActivo){ ev.preventDefault(); _vedElegirHerramienta('seguimientoManual'); } return; }
+  if(ev.key==='n'||ev.key==='N'){ if(_vedDibActivo){ ev.preventDefault(); _vedElegirHerramienta('ninguna'); } return; }
+  if(ev.key==='p'||ev.key==='P'){ if(_vedDibActivo){ ev.preventDefault(); _vedElegirHerramienta('pausa'); } return; }
   if(ev.key==='Delete'||ev.key==='Backspace'){
     if(_vedDibActivo && _vedDibActivo.seleccionId){ ev.preventDefault(); _vedEliminarFormaSeleccionada(); }
     return;
@@ -19202,6 +19238,32 @@ function _vedDibujarForma(ctx,d,box){
     }
     const radioPunto=Math.max(4,box.dw*0.01);
     pts.forEach(p=>{ ctx.beginPath();ctx.arc(p.x,p.y,radioPunto,0,Math.PI*2);ctx.fillStyle=col;ctx.fill(); });
+  }else if(d.tipo==='pausa'){
+    // Marcador de "⏸ Pausa editada" — SOLO se ve mientras se edita el
+    // corte (ver _vedDibujosVisiblesEn, que la excluye de lo que se
+    // dibuja de verdad durante la reproducción/exportación): aquí es
+    // simplemente un icono con los segundos de congelación, para poder
+    // encontrarla, moverla o borrarla entre el resto de dibujos.
+    const r=Math.max(13,box.dw*0.026*(d.escala||1));
+    const cx=X(d.x),cy=Y(d.y);
+    ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.fillStyle=col; ctx.fill();
+    ctx.lineWidth=Math.max(1.5,box.dw*0.0028); ctx.strokeStyle='rgba(0,0,0,.55)'; ctx.stroke();
+    ctx.fillStyle=_vedColorTextoContraste(col);
+    const tamFuenteP=Math.max(12,Math.round(r*0.95));
+    ctx.font='bold '+tamFuenteP+'px Arial,sans-serif';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText('⏸',cx,cy+1);
+    ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+    const etiquetaP=(d.duracion||3)+'s';
+    const tamFuenteEt=Math.max(10,Math.round(box.dw*0.018));
+    ctx.font='bold '+tamFuenteEt+'px Arial,sans-serif';
+    const anchoEt=ctx.measureText(etiquetaP).width;
+    ctx.fillStyle='rgba(0,0,0,.62)';
+    ctx.fillRect(cx-anchoEt/2-4,cy+r+4,anchoEt+8,tamFuenteEt+6);
+    ctx.fillStyle=col;
+    ctx.textAlign='center'; ctx.textBaseline='top';
+    ctx.fillText(etiquetaP,cx,cy+r+7);
+    ctx.textAlign='left'; ctx.textBaseline='alphabetic';
   }
   ctx.restore();
 }
@@ -19225,10 +19287,22 @@ function _vedDibujarCapa(canvas,dibujos,vw,vh){
 // que antes sin tener que tocar nada.
 function _vedDibujosVisiblesEn(dibujos,tRel){
   return (dibujos||[]).filter(d=>{
+    // "pausa" es un marcador de control (dónde/cuánto congelar el vídeo),
+    // no algo que deba pintarse sobre el vídeo en sí — solo se ve como
+    // icono mientras se edita el corte (ver _vedDibujarCapa, que SÍ
+    // dibuja el array de trabajo entero sin pasar por este filtro).
+    if(d.tipo==='pausa') return false;
     const t0=d.t||0;
     const dur=(d.dur==null)?Infinity:d.dur;
     return tRel>=t0 && tRel<=t0+dur;
   });
+}
+// Pausas ("⏸ Pausa editada") de un corte, ordenadas por el instante en que
+// se disparan — helper compartido por la vista previa en directo
+// (_vedReproducirCorte) y por la exportación (_vedExportarCortes), para no
+// duplicar la misma lógica de "cuándo toca congelar" en los dos sitios.
+function _vedPausasDeCorte(dibujos){
+  return (dibujos||[]).filter(d=>d.tipo==='pausa').slice().sort((a,b)=>(a.t||0)-(b.t||0));
 }
 // Redibuja la capa estática (dibujos ya guardados del corte que se esté
 // viendo/editando ahora mismo) — se llama al cargar metadatos, al
@@ -19253,6 +19327,13 @@ function _vedRedibujarOverlay(){
 // previsualización de "esto es lo que vas a ver/exportar de verdad",
 // fotograma a fotograma, igual que en Metrica/OnceSport.
 let _vedRafPreview=null;
+// Cada llamada a _vedReproducirCorte recibe un número de generación propio
+// — si se vuelve a llamar (otro corte, o el mismo de nuevo) MIENTRAS una
+// "⏸ Pausa editada" anterior está a medio congelar, el setTimeout que
+// estaba esperando para reanudar esa reproducción vieja se reconoce como
+// obsoleto (compara su generación con la última) y no hace nada, en vez de
+// reanudar por sorpresa un vídeo/corte que ya no es el que se está viendo.
+let _vedGeneracionPreview=0;
 function _vedReproducirCorte(corteId){
   const proyecto=_vedProyectoActual(); const corte=proyecto&&(proyecto.cortes||[]).find(c=>c.id===corteId);
   if(!corte) return;
@@ -19262,10 +19343,34 @@ function _vedReproducirCorte(corteId){
   _vedRedibujarOverlayEnTiempo(corte,0);
   video.play().catch(()=>{});
   if(_vedRafPreview) cancelAnimationFrame(_vedRafPreview);
+  const miGeneracion=++_vedGeneracionPreview;
+  const pausas=_vedPausasDeCorte(corte.dibujos);
+  let siguientePausa=0;
+  let congelada=false;
   const comprobar=()=>{
+    if(miGeneracion!==_vedGeneracionPreview) return; // otra reproducción ha tomado el relevo
+    if(congelada) return; // el setTimeout de abajo retoma el bucle al acabar la congelación
     if(video.paused){ _vedRafPreview=null; return; }
     if(video.currentTime>=corte.fin){ video.pause(); _vedRafPreview=null; return; }
-    _vedRedibujarOverlayEnTiempo(corte,video.currentTime-corte.inicio);
+    const tRel=video.currentTime-corte.inicio;
+    _vedRedibujarOverlayEnTiempo(corte,tRel);
+    if(siguientePausa<pausas.length && tRel>=(pausas[siguientePausa].t||0)){
+      // Al llegar al instante marcado con "⏸ Pausa editada", el vídeo se
+      // para aquí mismo (el fotograma que ya se ve, con sus anotaciones,
+      // se queda congelado en pantalla) durante los segundos configurados,
+      // y luego sigue solo.
+      const pausa=pausas[siguientePausa]; siguientePausa++;
+      congelada=true;
+      video.pause();
+      setTimeout(()=>{
+        if(miGeneracion!==_vedGeneracionPreview) return;
+        congelada=false;
+        if(video.currentTime>=corte.fin){ _vedRafPreview=null; return; }
+        video.play().catch(()=>{});
+        _vedRafPreview=requestAnimationFrame(comprobar);
+      },Math.max(0.5,pausa.duracion||3)*1000);
+      return;
+    }
     _vedRafPreview=requestAnimationFrame(comprobar);
   };
   _vedRafPreview=requestAnimationFrame(comprobar);
@@ -19884,6 +19989,11 @@ function _vedAbrirDibujo(corteId){
   _vedActualizarPanelTiempoDibujo(0,null);
   const canvas=document.getElementById('ved-canvas');
   canvas.classList.add('ved-canvas-activa');
+  // Por si una sesión de dibujo anterior se quedó con "✋ Ninguna" activa
+  // (que relaja el touch-action a 'pan-y', ver _vedElegirHerramienta): la
+  // herramienta por defecto al abrir es "flecha", así que el lienzo debe
+  // volver a bloquear el scroll táctil como cualquier herramienta de dibujo.
+  canvas.style.touchAction='';
   canvas.onpointerdown=_vedPointerDown;
   canvas.onpointermove=_vedPointerMove;
   canvas.onpointerup=_vedPointerUp;
@@ -19906,6 +20016,13 @@ function _vedElegirHerramienta(t){
   btnTerminar.style.display='none';
   btnTerminar.textContent=(t==='areaFormacion')?'✓ Terminar área':'✓ Terminar enlace';
   document.querySelectorAll('.ved-tool-btn').forEach(b=>b.classList.toggle('on',b.dataset.tool===t));
+  // "✋ Ninguna" deja pasar el scroll táctil normal de la página en vez de
+  // bloquearlo — el resto de herramientas (incluida "Editar forma") lo
+  // siguen bloqueando, porque necesitan capturar el gesto para dibujar o
+  // arrastrar formas. Con estilo en línea (en vez de una clase CSS) para
+  // que gane siempre, sin pelearse con la especificidad de .ved-canvas.
+  const canvasEl=document.getElementById('ved-canvas');
+  if(canvasEl) canvasEl.style.touchAction=(t==='ninguna')?'pan-y':'';
   // Cambiar de herramienta deselecciona cualquier forma que se estuviera
   // editando con "🖱️ Editar forma".
   _vedSeleccionarForma(null);
@@ -20043,10 +20160,12 @@ function _vedPointerDown(ev){
   }
   if(_vedDibActivo.seleccionId) _vedSeleccionarForma(null);
 
-  if(_vedDibActivo.herramienta==='editar'){
-    // Herramienta "neutra": no dibuja nada por sí misma — sirve para
+  if(_vedDibActivo.herramienta==='editar'||_vedDibActivo.herramienta==='ninguna'){
+    // Herramientas "neutras": no dibujan nada por sí mismas — sirven para
     // tocar y soltar formas sin arriesgarte a crear una nueva sin querer
-    // mientras tanteas el vídeo.
+    // mientras tanteas el vídeo. "ninguna" además deja pasar el scroll
+    // táctil normal de la pantalla (ver _vedElegirHerramienta), para
+    // moverte por la página sin que el lienzo de dibujo lo bloquee.
     return;
   }
   if(_vedDibActivo.herramienta==='texto'){
@@ -20069,6 +20188,35 @@ function _vedPointerDown(ev){
       _vedDibActivo.trabajo.push(forma);
       _vedTerminarFormaRecienCreada(forma);
     }
+    return;
+  }
+  if(_vedDibActivo.herramienta==='pausa'){
+    // Marca un punto donde congelar el vídeo — el instante exacto es el
+    // panel de tiempo de abajo (tiempoT0, el mismo control de "📍 Usar
+    // momento actual" que ya usa cualquier otra forma), así que basta con
+    // tocar la pantalla para fijar DÓNDE se ve el marcador mientras se
+    // edita; su posición en sí no importa durante la reproducción (ver
+    // _vedDibujosVisiblesEn, que excluye "pausa" de lo que se dibuja de
+    // verdad en el vídeo — solo se ve como marcador mientras se edita).
+    const respuesta=prompt('¿Cuántos segundos quieres que se quede congelado el vídeo aquí?','3');
+    if(respuesta===null) return;
+    const duracion=Math.max(0.5,parseFloat((respuesta||'3').replace(',','.'))||3);
+    const forma={id:_vedId('d'),tipo:'pausa',x:nx,y:ny,color:_vedDibActivo.color,duracion,t:_vedDibActivo.tiempoT0||0,dur:_vedDibActivo.tiempoDur===undefined?null:_vedDibActivo.tiempoDur};
+    _vedDibActivo.trabajo.push(forma);
+    _vedTerminarFormaRecienCreada(forma);
+    // Se deselecciona a propósito (en vez de dejarla seleccionada, como
+    // hace _vedTerminarFormaRecienCreada con el resto de formas): lo que
+    // sigue es preparar la ventana de tiempo para las PRÓXIMAS formas que
+    // se dibujen (flechas, texto…), no editar la pausa en sí — así
+    // aparecen automáticamente durante la foto congelada, sin tener que
+    // tocar el panel de tiempo a mano. Si se deja seleccionada, el panel
+    // pasaría a editar el propio "dur" de la pausa (sin uso real) en vez
+    // de esto.
+    _vedSeleccionarForma(null);
+    _vedDibActivo.tiempoT0=forma.t;
+    _vedDibActivo.tiempoDur=duracion;
+    _vedActualizarPanelTiempoDibujo(_vedDibActivo.tiempoT0,_vedDibActivo.tiempoDur);
+    toast('⏸ Pausa colocada en el segundo '+forma.t.toFixed(1)+' ('+duracion+'s) — lo que dibujes ahora aparecerá durante esa pausa');
     return;
   }
   if(_vedDibActivo.herramienta==='seguirJugador'){
@@ -20243,7 +20391,7 @@ function _vedPuntosClaveForma(d){
   if(d.tipo==='triangulo') return [{x:d.x1,y:d.y1},{x:d.x2,y:d.y2},{x:d.x3,y:d.y3}];
   if(d.tipo==='enlace'||d.tipo==='areaFormacion') return d.puntos||[];
   if(d.tipo==='texto'){ const e=d.escala||1; return [{x:d.x,y:d.y},{x:d.x+0.1*e,y:d.y+0.05*e}]; }
-  if(d.tipo==='jugador'){ const e=d.escala||1; return [{x:d.x-0.03*e,y:d.y-0.03*e},{x:d.x+0.03*e,y:d.y+0.03*e}]; }
+  if(d.tipo==='jugador'||d.tipo==='pausa'){ const e=d.escala||1; return [{x:d.x-0.03*e,y:d.y-0.03*e},{x:d.x+0.03*e,y:d.y+0.03*e}]; }
   return [{x:d.x1,y:d.y1},{x:d.x2,y:d.y2}]; // linea/flecha/flechaCurva/trayectoria/regla/vision
 }
 // ── TIRADORES DE TAMAÑO — arrastrar para redimensionar una forma ya
@@ -20262,7 +20410,7 @@ function _vedPuntosTiradorForma(d){
   }
   if(d.tipo==='triangulo') return [{x:d.x3,y:d.y3}];
   if(d.tipo==='enlace'||d.tipo==='areaFormacion') return (d.puntos||[]).map(p=>({x:p.x,y:p.y}));
-  if(d.tipo==='texto'||d.tipo==='jugador'){
+  if(d.tipo==='texto'||d.tipo==='jugador'||d.tipo==='pausa'){
     const escala=d.escala||1;
     const dist=(d.tipo==='texto'?0.045:0.03)*escala;
     return [{x:d.x+dist,y:d.y+dist}];
@@ -20298,7 +20446,7 @@ function _vedAplicarResize(d,indice,nx,ny){
   if(d.tipo==='enlace'||d.tipo==='areaFormacion'){
     const p=(d.puntos||[])[indice]; if(p){ p.x=nx; p.y=ny; } return;
   }
-  if(d.tipo==='texto'||d.tipo==='jugador'){
+  if(d.tipo==='texto'||d.tipo==='jugador'||d.tipo==='pausa'){
     const base=(d.tipo==='texto'?0.045:0.03);
     const dist=Math.hypot(nx-d.x,ny-d.y);
     d.escala=Math.min(4,Math.max(0.4,dist/(base*Math.SQRT2)));
@@ -20327,6 +20475,7 @@ function _vedTrasladarForma(d,dx,dy){
   if(d.tipo==='enlace'||d.tipo==='areaFormacion'){ (d.puntos||[]).forEach(p=>{p.x+=dx;p.y+=dy;}); return; }
   if(d.tipo==='texto'){ d.x+=dx; d.y+=dy; return; }
   if(d.tipo==='jugador'){ d.x+=dx; d.y+=dy; return; }
+  if(d.tipo==='pausa'){ d.x+=dx; d.y+=dy; return; }
   d.x1+=dx; d.y1+=dy; d.x2+=dx; d.y2+=dy; // linea/flecha/flechaCurva/trayectoria/regla/vision
 }
 // Distancia de un punto (px,py) a un segmento — para el test de acierto
@@ -20404,6 +20553,9 @@ function _vedBuscarFormaEnPunto(px,py,box){
     }else if(d.tipo==='jugador'){
       const r=Math.max(11,box.dw*0.024*(d.escala||1));
       if(Math.hypot(px-X(d.x),py-Y(d.y))<=r+tol) return d;
+    }else if(d.tipo==='pausa'){
+      const r=Math.max(13,box.dw*0.026*(d.escala||1));
+      if(Math.hypot(px-X(d.x),py-Y(d.y))<=r+tol) return d;
     }else if(d.tipo==='vision'){
       const ox=X(d.x1),oy=Y(d.y1),tx=X(d.x2),ty=Y(d.y2);
       const radio=Math.max(10,Math.hypot(tx-ox,ty-oy));
@@ -20435,14 +20587,17 @@ function _vedSeleccionarForma(forma){
   }
   panel.style.display='flex';
   panel.querySelectorAll('.ved-color-sw-sel').forEach(b=>b.classList.toggle('on',b.dataset.color===forma.color));
-  // "texto"/"jugador" son las únicas formas con contenido propio editable
-  // (el texto en sí, o el número de dorsal) — se muestra el campo
-  // correspondiente solo para su tipo, y se precarga con su valor actual.
+  // "texto"/"jugador"/"pausa" son las únicas formas con contenido propio
+  // editable (el texto en sí, el número de dorsal, o los segundos de
+  // congelación) — se muestra el campo correspondiente solo para su tipo,
+  // y se precarga con su valor actual.
   const wrapTexto=document.getElementById('ved-sel-texto-wrap');
   const wrapNumero=document.getElementById('ved-sel-numero-wrap');
+  const wrapPausa=document.getElementById('ved-sel-pausa-wrap');
   const wrapPista=document.getElementById('ved-sel-pista-wrap');
   if(wrapTexto) wrapTexto.style.display=forma.tipo==='texto'?'flex':'none';
   if(wrapNumero) wrapNumero.style.display=forma.tipo==='jugador'?'flex':'none';
+  if(wrapPausa) wrapPausa.style.display=forma.tipo==='pausa'?'flex':'none';
   if(wrapPista) wrapPista.style.display=(forma.tipo==='foco'&&forma.pistaId)?'flex':'none';
   if(forma.tipo==='texto'){
     const inp=document.getElementById('ved-sel-texto-input');
@@ -20451,6 +20606,10 @@ function _vedSeleccionarForma(forma){
   if(forma.tipo==='jugador'){
     const inp=document.getElementById('ved-sel-numero-input');
     if(inp) inp.value=forma.numero||'';
+  }
+  if(forma.tipo==='pausa'){
+    const inp=document.getElementById('ved-sel-pausa-input');
+    if(inp) inp.value=forma.duracion||3;
   }
   // Al seleccionar una forma ya dibujada, el panel de tiempo pasa a
   // mostrar/editar SU propia ventana (una forma vieja sin t/dur guardados
@@ -20485,7 +20644,7 @@ function _vedCambiarTamanoSeleccion(factor){
       const cx=pts.reduce((s,p)=>s+p.x,0)/pts.length, cy=pts.reduce((s,p)=>s+p.y,0)/pts.length;
       pts.forEach(p=>{ p.x=cx+(p.x-cx)*factor; p.y=cy+(p.y-cy)*factor; });
     }
-  }else if(d.tipo==='texto'||d.tipo==='jugador'){
+  }else if(d.tipo==='texto'||d.tipo==='jugador'||d.tipo==='pausa'){
     d.escala=Math.min(4,Math.max(0.4,(d.escala||1)*factor));
   }else{
     // linea/flecha/flechaCurva/trayectoria/regla/vision
@@ -20509,6 +20668,17 @@ function _vedCambiarNumeroSeleccion(){
   if(!d||d.tipo!=='jugador') return;
   const v=document.getElementById('ved-sel-numero-input').value;
   d.numero=(v||'').trim().slice(0,3);
+  _vedRedibujarOverlayTrabajo();
+}
+// Edita en el sitio cuántos segundos congela el vídeo una "⏸ Pausa
+// editada" seleccionada — se puede cambiar en cualquier momento después de
+// colocarla, tal y como se pidió ("modificable además").
+function _vedCambiarDuracionPausaSeleccion(){
+  const d=_vedFormaSeleccionadaActual();
+  if(!d||d.tipo!=='pausa') return;
+  const v=parseFloat(document.getElementById('ved-sel-pausa-input').value);
+  d.duracion=Math.max(0.5,isNaN(v)?3:v);
+  document.getElementById('ved-sel-pausa-input').value=d.duracion;
   _vedRedibujarOverlayTrabajo();
 }
 // Botón "🔓 Dejar de seguir" del panel: fija el foco seleccionado en su
@@ -20954,13 +21124,34 @@ async function _vedExportarCortes(items){
         video.currentTime=t;
       });
     }
-    function reproducirHasta(video,fin){
-      return new Promise((resolve,reject)=>{
-        video.play().catch(reject);
-        const comprobar=setInterval(()=>{
-          if(video.currentTime>=fin||video.ended){ clearInterval(comprobar); video.pause(); resolve(); }
-        },60);
-      });
+    // Reproduce un corte entero (de su inicio a su fin) dentro del vídeo
+    // combinado que se está grabando, parándose en cada "⏸ Pausa editada"
+    // que tenga ese corte los segundos configurados antes de seguir. Al
+    // pausar el <video> de origen, su currentTime deja de avanzar, pero
+    // pintarFrame() (que sigue corriendo en su propio rAF durante toda la
+    // exportación) continúa redibujando ese mismo fotograma — con sus
+    // anotaciones, ya que tRel tampoco cambia mientras está en pausa — así
+    // que lo que graba el MediaRecorder es, de verdad, el vídeo quieto esos
+    // segundos: la pausa queda grabada dentro del archivo exportado, tal y
+    // como se pidió, no solo en la vista previa en la app.
+    function esperar(ms){ return new Promise(r=>setTimeout(r,ms)); }
+    async function reproducirHasta(video,fin,corte){
+      const pausas=_vedPausasDeCorte(corte&&corte.dibujos);
+      let siguientePausa=0;
+      await video.play();
+      while(true){
+        if(video.currentTime>=fin||video.ended){ video.pause(); return; }
+        const tRel=video.currentTime-corte.inicio;
+        if(siguientePausa<pausas.length && tRel>=(pausas[siguientePausa].t||0)){
+          const pausa=pausas[siguientePausa]; siguientePausa++;
+          video.pause();
+          await esperar(Math.max(0.5,pausa.duracion||3)*1000);
+          if(video.currentTime>=fin||video.ended){ return; }
+          await video.play();
+          continue;
+        }
+        await esperar(60);
+      }
     }
 
     await irA(primero.video,pares[0].corte.inicio);
@@ -20975,7 +21166,7 @@ async function _vedExportarCortes(items){
       pistasActuales=(par.corte.tracking&&par.corte.tracking.pistas)||[];
       corteInicioActual=par.corte.inicio;
       await irA(videoActivo,par.corte.inicio);
-      await reproducirHasta(videoActivo,par.corte.fin);
+      await reproducirHasta(videoActivo,par.corte.fin,par.corte);
     }
     if(rafId) cancelAnimationFrame(rafId);
     const blobSalida=await new Promise(resolve=>{
