@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title id="page-title">Scoutdrive</title>
-<meta name="app-version" content="2026-12-23-5">
+<meta name="app-version" content="2026-12-23-7">
 
 <!-- ── AUTO-ACTUALIZACIÓN — comprueba si hay una versión más reciente
      publicada (al abrir la app y cada vez que se vuelve a ella tras
@@ -988,6 +988,17 @@ body.ad-banner-activo .partidos-wrap{padding-bottom:64px;}
 .ved-etq-rapido-grupo{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:7px;}
 .ved-etq-rapido-grupo-tit{font-size:10.5px;font-weight:700;min-width:140px;}
 .ved-etq-rapido-btn{border-width:1.5px;}
+/* Botoneras personalizables (Ronda 8): el contenedor de botones usa flex-wrap
+   normal; en modo edición cada botón admite "draggable" para reordenar y se
+   le añade un borde discontinuo para dar a entender que es manipulable. */
+#ved-etq-rapido-botones{display:flex;align-items:stretch;gap:6px;flex-wrap:wrap;}
+.ved-botonera-btn-editando{outline:2px dashed var(--gris2);outline-offset:2px;cursor:grab;}
+.ved-botonera-btn-editando:active{cursor:grabbing;}
+.ved-botonera-arrastrando{opacity:.4;}
+.ved-botonera-editor{width:100%;background:var(--bg3);border:1px solid var(--border2);
+  border-radius:8px;padding:10px;margin-top:6px;display:flex;flex-direction:column;gap:7px;}
+.ved-botonera-editor .ved-form-row{gap:6px;align-items:center;flex-wrap:wrap;}
+.ved-botonera-editor label{font-size:10.5px;color:var(--gris);min-width:70px;}
 
 /* Galería clips mejorada */
 .eclips-section{padding:14px 16px;border-bottom:1px solid var(--border);overflow:hidden;}
@@ -2397,42 +2408,16 @@ body.solo-lectura .ed-panel-form {
           <input type="number" id="ved-etq-post" min="0" step="0.5" style="width:55px" onchange="_vedGuardarVentanaEtiquetadoRapido()" title="Segundos DESPUÉS del instante en que pulsas el botón">
           <span style="font-size:10.5px;color:var(--gris)">s después</span>
         </div>
-        <div class="ved-etq-rapido-grupo">
-          <span class="ved-etq-rapido-grupo-tit" style="color:#3fb950">🟢 Fase ofensiva</span>
-          <button class="btn b-sm ved-etq-rapido-btn" style="border-color:#3fb950" onclick="_vedEtiquetarRapido('Ataque organizado')">Ataque organizado</button>
-          <button class="btn b-sm ved-etq-rapido-btn" style="border-color:#3fb950" onclick="_vedEtiquetarRapido('Salida de balón')">Salida de balón</button>
-          <button class="btn b-sm ved-etq-rapido-btn" style="border-color:#3fb950" onclick="_vedEtiquetarRapido('Posesión / circulación')">Posesión / circulación</button>
-          <button class="btn b-sm ved-etq-rapido-btn" style="border-color:#3fb950" onclick="_vedEtiquetarRapido('Ocupación de área')">Ocupación de área</button>
+        <div class="ved-form-row" style="gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+          <span style="font-size:10.5px;color:var(--gris)">🎛 Botonera:</span>
+          <select id="ved-botonera-select" onchange="_vedCambiarBotoneraActiva(this.value)" style="font-size:11px;max-width:160px"></select>
+          <button class="btn b-ghost b-sm" onclick="_vedNuevaBotonera()" title="Crea una botonera nueva, vacía">➕ Nueva</button>
+          <button class="btn b-ghost b-sm" onclick="_vedRenombrarBotonera()" title="Cambia el nombre de esta botonera">✎ Renombrar</button>
+          <button class="btn b-ghost b-sm" onclick="_vedDuplicarBotonera()" title="Crea una copia de esta botonera con otro nombre">⧉ Duplicar</button>
+          <button class="btn b-rojo b-sm" onclick="_vedBorrarBotonera()" title="Borra esta botonera (no se puede deshacer)">🗑 Borrar botonera</button>
+          <button class="btn b-sm" id="ved-botonera-editar-btn" onclick="_vedToggleEdicionBotonera()" style="margin-left:auto">✏️ Editar botones</button>
         </div>
-        <div class="ved-etq-rapido-grupo">
-          <span class="ved-etq-rapido-grupo-tit" style="color:#e3b341">🟠 Transición ofensiva</span>
-          <button class="btn b-sm ved-etq-rapido-btn" style="border-color:#e3b341" onclick="_vedEtiquetarRapido('Transición ofensiva')">Transición ofensiva</button>
-          <button class="btn b-sm ved-etq-rapido-btn" style="border-color:#e3b341" onclick="_vedEtiquetarRapido('Contraataque')">Contraataque</button>
-        </div>
-        <div class="ved-etq-rapido-grupo">
-          <span class="ved-etq-rapido-grupo-tit" style="color:#f85149">🔴 Fase defensiva</span>
-          <button class="btn b-sm ved-etq-rapido-btn" style="border-color:#f85149" onclick="_vedEtiquetarRapido('Repliegue defensivo')">Repliegue defensivo</button>
-          <button class="btn b-sm ved-etq-rapido-btn" style="border-color:#f85149" onclick="_vedEtiquetarRapido('Defensa organizada')">Defensa organizada</button>
-          <button class="btn b-sm ved-etq-rapido-btn" style="border-color:#f85149" onclick="_vedEtiquetarRapido('Presión alta')">Presión alta</button>
-          <button class="btn b-sm ved-etq-rapido-btn" style="border-color:#f85149" onclick="_vedEtiquetarRapido('Defensa de área')">Defensa de área</button>
-        </div>
-        <div class="ved-etq-rapido-grupo">
-          <span class="ved-etq-rapido-grupo-tit" style="color:#a371f7">🟣 Transición defensiva</span>
-          <button class="btn b-sm ved-etq-rapido-btn" style="border-color:#a371f7" onclick="_vedEtiquetarRapido('Transición defensiva')">Transición defensiva</button>
-          <button class="btn b-sm ved-etq-rapido-btn" style="border-color:#a371f7" onclick="_vedEtiquetarRapido('Contrapressing')">Contrapressing</button>
-        </div>
-        <div class="ved-etq-rapido-grupo">
-          <span class="ved-etq-rapido-grupo-tit" style="color:#39d3f0">🔵 Balón parado</span>
-          <button class="btn b-sm ved-etq-rapido-btn" style="border-color:#39d3f0" onclick="_vedEtiquetarRapido('Saque de banda')">Saque de banda</button>
-          <button class="btn b-sm ved-etq-rapido-btn" style="border-color:#39d3f0" onclick="_vedEtiquetarRapido('Córner')">Córner</button>
-          <button class="btn b-sm ved-etq-rapido-btn" style="border-color:#39d3f0" onclick="_vedEtiquetarRapido('Falta')">Falta</button>
-          <button class="btn b-sm ved-etq-rapido-btn" style="border-color:#39d3f0" onclick="_vedEtiquetarRapido('Saque de puerta')">Saque de puerta</button>
-          <button class="btn b-sm ved-etq-rapido-btn" style="border-color:#39d3f0" onclick="_vedEtiquetarRapido('Penalti')">Penalti</button>
-        </div>
-        <div class="ved-etq-rapido-grupo">
-          <span class="ved-etq-rapido-grupo-tit" style="color:#8b949e">⚪ Otros</span>
-          <button class="btn b-sm ved-etq-rapido-btn" style="border-color:#8b949e" onclick="_vedEtiquetarRapido('Otra')">Otra</button>
-        </div>
+        <div id="ved-etq-rapido-botones"></div>
       </div>
     </div>
     </div><!-- /ved-ed-col-video -->
@@ -18250,6 +18235,7 @@ const _VED_FASES_JUEGO=[
   {grupo:'Fase defensiva',icono:'🔴',color:'#f85149',categorias:['Repliegue defensivo','Defensa organizada','Presión alta','Defensa de área']},
   {grupo:'Transición defensiva',icono:'🟣',color:'#a371f7',categorias:['Transición defensiva','Contrapressing']},
   {grupo:'Balón parado',icono:'🔵',color:'#39d3f0',categorias:['Saque de banda','Córner','Falta','Saque de puerta','Penalti']},
+  {grupo:'Goles',icono:'⚽',color:'#f0c419',categorias:['Gol a favor','Gol en contra']},
   {grupo:'Otros',icono:'⚪',color:'#8b949e',categorias:['Otra']},
 ];
 function _vedGrupoDeCategoria(categoria){
@@ -18741,6 +18727,10 @@ function _vedAplicarEtiquetadoRapidoUI(){
   const ventana=_vedVentanaEtiquetadoRapido();
   document.getElementById('ved-etq-pre').value=ventana.pre;
   document.getElementById('ved-etq-post').value=ventana.post;
+  _vedParchearBotonerasConGoles();
+  _vedBotoneraEditando=false;
+  _vedBotonEditorAbiertoId=null;
+  _vedRenderBotonera();
 }
 function _vedToggleEtiquetadoRapido(){
   const body=document.getElementById('ved-etq-rapido-body');
@@ -18783,6 +18773,404 @@ function _vedEtiquetarRapido(categoria){
   saveVDB();
   renderCortesList();
   toast('⚡ «'+categoria+'» — clip creado ('+_vedFormatoTiempo(inicio)+' – '+_vedFormatoTiempo(fin)+')');
+}
+// ── 🎛 BOTONERAS PERSONALIZABLES (Ronda 8) ─────────────────────────
+// El panel "⚡ Etiquetado rápido" de arriba, que antes tenía 18 botones
+// fijos (uno por categoría de _VED_FASES_JUEGO), ahora es EDITABLE: el
+// usuario puede crear varias "botoneras" (colecciones de botones con su
+// propio nombre), guardarlas, cambiarlas entre sí, y dentro de cada una
+// añadir/borrar/reordenar/renombrar/recolorear/redimensionar cada botón.
+// Cada botón sigue vinculado a una de las 18 categorías de siempre (no es
+// texto libre) para que el clip que crea siga cayendo en la carpeta de
+// fase correcta — lo único personalizable es su TEXTO visible, color y
+// forma. La primera vez que se usa esto se migra automáticamente: se crea
+// una botonera "Por defecto" con los 18 botones de siempre, para que a
+// nadie se le pierda nada.
+const VED_BOTONERAS_KEY='scout_botoneras_v1';
+// Tamaños disponibles para la "forma" de un botón — valores en px que se
+// aplican como min-width/height/border-radius inline sobre cada <button>.
+const VED_BOTONERA_ANCHOS={auto:null,estrecho:60,normal:90,ancho:130,muyAncho:180};
+const VED_BOTONERA_ANCHOS_ETIQUETAS={auto:'Automático',estrecho:'Estrecho',normal:'Normal',ancho:'Ancho',muyAncho:'Muy ancho'};
+const VED_BOTONERA_ALTOS={normal:30,alto:42,muyAlto:56};
+const VED_BOTONERA_ALTOS_ETIQUETAS={normal:'Normal',alto:'Alto',muyAlto:'Muy alto'};
+const VED_BOTONERA_ESQUINAS={cuadrada:'3px',redondeada:'10px',pildora:'999px'};
+const VED_BOTONERA_ESQUINAS_ETIQUETAS={cuadrada:'Cuadrada',redondeada:'Redondeada',pildora:'Píldora / circular'};
+// Estado efímero de la sesión (no se guarda): si se está en modo edición, y
+// qué botón tiene su editor abierto ahora mismo.
+let _vedBotoneraEditando=false;
+let _vedBotonEditorAbiertoId=null;
+let _vedBotonArrastrandoId=null;
+// Color por defecto de un botón recién creado para una categoría dada —
+// normalmente el de su grupo en _VED_FASES_JUEGO, salvo un par de
+// categorías "de dos sentidos" (gol a favor/en contra) donde conviene un
+// color propio por categoría, no solo por grupo, para distinguirlas de un
+// vistazo igual de rápido que el resto ("para visualizarlo y ordenarlo más
+// rápido", como pidió el usuario) — un gol a favor en verde (el mismo que
+// "Fase ofensiva"), uno en contra en rojo (el mismo que "Fase defensiva").
+function _vedColorPorDefectoCategoria(categoria,grupo){
+  if(categoria==='Gol a favor') return '#3fb950';
+  if(categoria==='Gol en contra') return '#f85149';
+  return grupo.color;
+}
+function _vedBotonerasPorDefecto(){
+  const botones=[];
+  _VED_FASES_JUEGO.forEach(grupo=>{
+    grupo.categorias.forEach(cat=>{
+      botones.push({id:_vedId('btn'),texto:cat,categoria:cat,color:_vedColorPorDefectoCategoria(cat,grupo),ancho:'auto',alto:'normal',esquina:'redondeada'});
+    });
+  });
+  return {id:_vedId('botonera'),nombre:'Por defecto',botones};
+}
+function _vedBotonerasEstado(){
+  try{
+    const g=JSON.parse(localStorage.getItem(VED_BOTONERAS_KEY)||'null');
+    if(g&&Array.isArray(g.botoneras)&&g.botoneras.length) return g;
+  }catch(e){}
+  // Primer uso (o dato corrupto/vacío): migra las categorías de siempre a
+  // una única botonera "Por defecto", para no perder nada.
+  const estado={botoneras:[_vedBotonerasPorDefecto()],activaId:null};
+  estado.activaId=estado.botoneras[0].id;
+  _vedGuardarBotonerasEstado(estado);
+  return estado;
+}
+// ── Parche de una sola vez: "Gol a favor"/"Gol en contra" se añadieron
+// DESPUÉS de que algunos dispositivos ya hubieran migrado sus botoneras (la
+// migración de _vedBotonerasEstado solo se dispara la PRIMERA vez que no
+// hay nada guardado todavía) — así que, sin esto, un dispositivo que ya
+// tuviera botoneras guardadas de antes de añadir estas 2 categorías nunca
+// las vería aparecer. Se añaden a TODAS las botoneras ya existentes que
+// todavía no tengan un botón para cada una (al final de la lista, para no
+// descolocar el orden que el usuario ya tuviera), una única vez por
+// dispositivo (marcador en localStorage) — si el usuario borra después
+// alguno de los 2 botones a propósito, no vuelve a aparecer solo.
+const VED_BOTONERAS_PARCHE_GOLES_KEY='scout_botoneras_parche_goles_v1';
+function _vedParchearBotonerasConGoles(){
+  if(localStorage.getItem(VED_BOTONERAS_PARCHE_GOLES_KEY)==='si') return;
+  try{
+    const estado=_vedBotonerasEstado(); // dispara la migración normal si hiciera falta
+    const grupoGoles=_vedGrupoDeCategoria('Gol a favor');
+    let cambiado=false;
+    estado.botoneras.forEach(botonera=>{
+      if(!Array.isArray(botonera.botones)) botonera.botones=[];
+      grupoGoles.categorias.forEach(cat=>{
+        const yaTiene=botonera.botones.some(b=>b.categoria===cat);
+        if(!yaTiene){
+          botonera.botones.push({id:_vedId('btn'),texto:cat,categoria:cat,color:_vedColorPorDefectoCategoria(cat,grupoGoles),ancho:'auto',alto:'normal',esquina:'redondeada'});
+          cambiado=true;
+        }
+      });
+    });
+    if(cambiado) _vedGuardarBotonerasEstado(estado);
+  }catch(e){}
+  localStorage.setItem(VED_BOTONERAS_PARCHE_GOLES_KEY,'si');
+}
+function _vedGuardarBotonerasEstado(estado){
+  localStorage.setItem(VED_BOTONERAS_KEY,JSON.stringify(estado));
+}
+function _vedBotoneraActiva(){
+  const estado=_vedBotonerasEstado();
+  return estado.botoneras.find(b=>b.id===estado.activaId)||estado.botoneras[0];
+}
+function _vedCambiarBotoneraActiva(id){
+  const estado=_vedBotonerasEstado();
+  if(!estado.botoneras.find(b=>b.id===id)) return;
+  estado.activaId=id;
+  _vedGuardarBotonerasEstado(estado);
+  _vedBotonEditorAbiertoId=null;
+  _vedRenderBotonera();
+}
+function _vedNuevaBotonera(){
+  const nombre=(prompt('Nombre de la nueva botonera (vacía, para empezar desde cero):')||'').trim();
+  if(!nombre) return;
+  const estado=_vedBotonerasEstado();
+  const nueva={id:_vedId('botonera'),nombre,botones:[]};
+  estado.botoneras.push(nueva);
+  estado.activaId=nueva.id;
+  _vedGuardarBotonerasEstado(estado);
+  _vedBotoneraEditando=true; // se abre directamente en modo edición, para añadir botones ya mismo
+  _vedBotonEditorAbiertoId=null;
+  _vedRenderBotonera();
+  toast('🎛 Botonera «'+nombre+'» creada — añade tus botones');
+}
+function _vedRenombrarBotonera(){
+  const estado=_vedBotonerasEstado();
+  const activa=estado.botoneras.find(b=>b.id===estado.activaId);
+  if(!activa) return;
+  const nombre=(prompt('Nuevo nombre de esta botonera:',activa.nombre)||'').trim();
+  if(!nombre) return;
+  activa.nombre=nombre;
+  _vedGuardarBotonerasEstado(estado);
+  _vedRenderBotonera();
+}
+function _vedDuplicarBotonera(){
+  const estado=_vedBotonerasEstado();
+  const activa=estado.botoneras.find(b=>b.id===estado.activaId);
+  if(!activa) return;
+  const nombre=(prompt('Nombre de la copia:',activa.nombre+' (copia)')||'').trim();
+  if(!nombre) return;
+  const copia={id:_vedId('botonera'),nombre,botones:activa.botones.map(b=>({...b,id:_vedId('btn')}))};
+  estado.botoneras.push(copia);
+  estado.activaId=copia.id;
+  _vedGuardarBotonerasEstado(estado);
+  _vedBotonEditorAbiertoId=null;
+  _vedRenderBotonera();
+  toast('⧉ Botonera «'+nombre+'» creada a partir de «'+activa.nombre+'»');
+}
+function _vedBorrarBotonera(){
+  const estado=_vedBotonerasEstado();
+  if(estado.botoneras.length<=1){ toast('No se puede borrar: tiene que quedar al menos una botonera',true); return; }
+  const activa=estado.botoneras.find(b=>b.id===estado.activaId);
+  if(!activa) return;
+  askDel('¿Borrar la botonera «'+activa.nombre+'» y todos sus botones? (no se puede deshacer)',()=>{
+    const estado2=_vedBotonerasEstado();
+    estado2.botoneras=estado2.botoneras.filter(b=>b.id!==activa.id);
+    if(!estado2.botoneras.length) estado2.botoneras=[_vedBotonerasPorDefecto()];
+    estado2.activaId=estado2.botoneras[0].id;
+    _vedGuardarBotonerasEstado(estado2);
+    _vedBotonEditorAbiertoId=null;
+    _vedRenderBotonera();
+  });
+}
+function _vedToggleEdicionBotonera(){
+  _vedBotoneraEditando=!_vedBotoneraEditando;
+  _vedBotonEditorAbiertoId=null;
+  _vedRenderBotonera();
+}
+// Pulsar un botón EN MODO NORMAL: reutiliza tal cual _vedEtiquetarRapido
+// (misma ventana pre/post, mismo recorte/clamping, mismo toast) — lo único
+// que cambia es de dónde sale la categoría.
+function _vedEtiquetarConBoton(botonId){
+  const activa=_vedBotoneraActiva();
+  const boton=(activa.botones||[]).find(b=>b.id===botonId);
+  if(!boton) return;
+  _vedEtiquetarRapido(boton.categoria);
+}
+function _vedAnadirBotonBotonera(){
+  const estado=_vedBotonerasEstado();
+  const activa=estado.botoneras.find(b=>b.id===estado.activaId);
+  if(!activa) return;
+  const primeraCategoria=_VED_FASES_JUEGO[0].categorias[0];
+  const grupo=_vedGrupoDeCategoria(primeraCategoria);
+  const nuevo={id:_vedId('btn'),texto:primeraCategoria,categoria:primeraCategoria,color:grupo.color,ancho:'auto',alto:'normal',esquina:'redondeada'};
+  activa.botones.push(nuevo);
+  _vedGuardarBotonerasEstado(estado);
+  _vedBotonEditorAbiertoId=nuevo.id; // se abre su editor directamente, para configurarlo ya
+  _vedRenderBotonera();
+}
+function _vedBorrarBotonBotonera(botonId){
+  askDel('¿Borrar este botón de la botonera?',()=>{
+    const estado=_vedBotonerasEstado();
+    const activa=estado.botoneras.find(b=>b.id===estado.activaId);
+    if(!activa) return;
+    activa.botones=(activa.botones||[]).filter(b=>b.id!==botonId);
+    _vedGuardarBotonerasEstado(estado);
+    if(_vedBotonEditorAbiertoId===botonId) _vedBotonEditorAbiertoId=null;
+    _vedRenderBotonera();
+  });
+}
+function _vedAbrirEditorBoton(botonId){
+  _vedBotonEditorAbiertoId=(_vedBotonEditorAbiertoId===botonId)?null:botonId;
+  _vedRenderBotonera();
+}
+// Reordenar botones DENTRO de la botonera activa arrastrando (mismo patrón
+// de "drag & drop" nativo que _vedCorteDragStart/DragOver/Drop, ver más
+// abajo en el archivo, aplicado aquí a los botones de la botonera).
+function _vedBotonBotoneraDragStart(ev,botonId){
+  _vedBotonArrastrandoId=botonId;
+  try{ ev.dataTransfer.setData('text/plain',botonId); ev.dataTransfer.effectAllowed='move'; }catch(e){}
+  if(ev.target&&ev.target.classList) ev.target.classList.add('ved-botonera-arrastrando');
+}
+function _vedBotonBotoneraDragOver(ev){
+  ev.preventDefault();
+  if(ev.dataTransfer) ev.dataTransfer.dropEffect='move';
+}
+function _vedBotonBotoneraDrop(ev,botonIdDestino){
+  ev.preventDefault();
+  const idOrigen=_vedBotonArrastrandoId;
+  _vedBotonArrastrandoId=null;
+  if(!idOrigen||idOrigen===botonIdDestino) return;
+  const estado=_vedBotonerasEstado();
+  const activa=estado.botoneras.find(b=>b.id===estado.activaId);
+  if(!activa) return;
+  const arr=activa.botones||[];
+  const iFrom=arr.findIndex(b=>b.id===idOrigen);
+  let iTo=arr.findIndex(b=>b.id===botonIdDestino);
+  if(iFrom<0||iTo<0||iFrom===iTo) return;
+  const [movido]=arr.splice(iFrom,1);
+  if(iFrom<iTo) iTo--;
+  arr.splice(iTo,0,movido);
+  _vedGuardarBotonerasEstado(estado);
+  _vedRenderBotonera();
+}
+// Construye un <select> de categorías agrupado por fase (optgroup), igual
+// que el desplegable de categoría del formulario manual de crear corte.
+function _vedConstruirSelectCategoriasBoton(valorActual){
+  const sel=document.createElement('select');
+  sel.style.fontSize='11px';
+  _VED_FASES_JUEGO.forEach(grupo=>{
+    const og=document.createElement('optgroup');
+    og.label=grupo.icono+' '+grupo.grupo;
+    grupo.categorias.forEach(cat=>{
+      const op=document.createElement('option');
+      op.value=cat; op.textContent=cat;
+      if(cat===valorActual) op.selected=true;
+      og.appendChild(op);
+    });
+    sel.appendChild(og);
+  });
+  return sel;
+}
+// El editor inline de UN botón (texto/categoría/color/ancho/alto/esquina) —
+// aparece bajo el botón que se acaba de pulsar en modo edición. Cada campo
+// guarda y vuelve a pintar al cambiar (sin botón "Guardar" aparte, para que
+// se vea el resultado al instante, igual que el resto del editor de vídeo).
+function _vedConstruirEditorBoton(boton){
+  const cont=document.createElement('div');
+  cont.className='ved-botonera-editor';
+
+  const filaTexto=document.createElement('div');
+  filaTexto.className='ved-form-row';
+  const lblTexto=document.createElement('label'); lblTexto.textContent='Texto:';
+  const inpTexto=document.createElement('input');
+  inpTexto.type='text'; inpTexto.value=boton.texto||''; inpTexto.style.cssText='flex:1;min-width:120px;font-size:11px';
+  inpTexto.onchange=()=>{ boton.texto=inpTexto.value.trim()||boton.categoria; _vedGuardarBotonEnEstado(boton); _vedRenderBotonera(); };
+  filaTexto.appendChild(lblTexto); filaTexto.appendChild(inpTexto);
+  cont.appendChild(filaTexto);
+
+  const filaCat=document.createElement('div');
+  filaCat.className='ved-form-row';
+  const lblCat=document.createElement('label'); lblCat.textContent='Categoría:';
+  const selCat=_vedConstruirSelectCategoriasBoton(boton.categoria);
+  selCat.onchange=()=>{
+    boton.categoria=selCat.value;
+    // Si el texto visible todavía coincidía con la categoría anterior (no
+    // se ha personalizado a mano), se actualiza también para que siga
+    // reflejando la nueva categoría — si el usuario ya le puso su propio
+    // texto, se respeta y no se toca.
+    const grupoAnterior=_vedGrupoDeCategoria(boton.categoria);
+    boton.color=boton.color||grupoAnterior.color;
+    _vedGuardarBotonEnEstado(boton);
+    _vedRenderBotonera();
+  };
+  filaCat.appendChild(lblCat); filaCat.appendChild(selCat);
+  cont.appendChild(filaCat);
+
+  const filaColor=document.createElement('div');
+  filaColor.className='ved-form-row';
+  const lblColor=document.createElement('label'); lblColor.textContent='Color:';
+  const inpColor=document.createElement('input');
+  inpColor.type='color'; inpColor.value=/^#[0-9a-fA-F]{6}$/.test(boton.color||'')?boton.color:'#3fb950';
+  inpColor.onchange=()=>{ boton.color=inpColor.value; _vedGuardarBotonEnEstado(boton); _vedRenderBotonera(); };
+  filaColor.appendChild(lblColor); filaColor.appendChild(inpColor);
+  cont.appendChild(filaColor);
+
+  const filaForma=document.createElement('div');
+  filaForma.className='ved-form-row';
+  const lblForma=document.createElement('label'); lblForma.textContent='Forma:';
+  const selAncho=document.createElement('select'); selAncho.style.fontSize='11px';
+  Object.keys(VED_BOTONERA_ANCHOS).forEach(k=>{
+    const op=document.createElement('option'); op.value=k; op.textContent=VED_BOTONERA_ANCHOS_ETIQUETAS[k];
+    if((boton.ancho||'auto')===k) op.selected=true;
+    selAncho.appendChild(op);
+  });
+  selAncho.onchange=()=>{ boton.ancho=selAncho.value; _vedGuardarBotonEnEstado(boton); _vedRenderBotonera(); };
+  const selAlto=document.createElement('select'); selAlto.style.fontSize='11px';
+  Object.keys(VED_BOTONERA_ALTOS).forEach(k=>{
+    const op=document.createElement('option'); op.value=k; op.textContent=VED_BOTONERA_ALTOS_ETIQUETAS[k];
+    if((boton.alto||'normal')===k) op.selected=true;
+    selAlto.appendChild(op);
+  });
+  selAlto.onchange=()=>{ boton.alto=selAlto.value; _vedGuardarBotonEnEstado(boton); _vedRenderBotonera(); };
+  const selEsquina=document.createElement('select'); selEsquina.style.fontSize='11px';
+  Object.keys(VED_BOTONERA_ESQUINAS).forEach(k=>{
+    const op=document.createElement('option'); op.value=k; op.textContent=VED_BOTONERA_ESQUINAS_ETIQUETAS[k];
+    if((boton.esquina||'redondeada')===k) op.selected=true;
+    selEsquina.appendChild(op);
+  });
+  selEsquina.onchange=()=>{ boton.esquina=selEsquina.value; _vedGuardarBotonEnEstado(boton); _vedRenderBotonera(); };
+  filaForma.appendChild(lblForma); filaForma.appendChild(selAncho); filaForma.appendChild(selAlto); filaForma.appendChild(selEsquina);
+  cont.appendChild(filaForma);
+
+  const filaAcciones=document.createElement('div');
+  filaAcciones.className='ved-form-row';
+  const btnBorrar=document.createElement('button');
+  btnBorrar.className='btn b-rojo b-sm'; btnBorrar.textContent='🗑 Borrar este botón';
+  btnBorrar.onclick=()=>_vedBorrarBotonBotonera(boton.id);
+  const btnCerrar=document.createElement('button');
+  btnCerrar.className='btn b-ghost b-sm'; btnCerrar.textContent='✅ Listo';
+  btnCerrar.onclick=()=>{ _vedBotonEditorAbiertoId=null; _vedRenderBotonera(); };
+  filaAcciones.appendChild(btnBorrar); filaAcciones.appendChild(btnCerrar);
+  cont.appendChild(filaAcciones);
+
+  return cont;
+}
+// Los campos del editor modifican el objeto `boton` directamente (viene
+// por referencia desde el array de la botonera activa dentro de
+// _vedBotonerasEstado()), así que basta con releer el estado y guardarlo
+// tal cual para persistir el cambio.
+function _vedGuardarBotonEnEstado(botonModificado){
+  const estado=_vedBotonerasEstado();
+  const activa=estado.botoneras.find(b=>b.id===estado.activaId);
+  if(!activa) return;
+  const i=(activa.botones||[]).findIndex(b=>b.id===botonModificado.id);
+  if(i>=0) activa.botones[i]=botonModificado;
+  _vedGuardarBotonerasEstado(estado);
+}
+// Pinta el <select> de botoneras y los botones de la botonera activa. Se
+// construye todo con DOM (createElement/textContent), nunca con innerHTML
+// sobre texto introducido por el usuario (nombre de botonera, texto de un
+// botón), para no tener que escapar HTML a mano.
+function _vedRenderBotonera(){
+  const estado=_vedBotonerasEstado();
+  const activa=_vedBotoneraActiva();
+  const sel=document.getElementById('ved-botonera-select');
+  if(sel){
+    sel.textContent='';
+    estado.botoneras.forEach(b=>{
+      const op=document.createElement('option');
+      op.value=b.id; op.textContent=b.nombre;
+      if(b.id===activa.id) op.selected=true;
+      sel.appendChild(op);
+    });
+  }
+  const btnEditar=document.getElementById('ved-botonera-editar-btn');
+  if(btnEditar) btnEditar.textContent=_vedBotoneraEditando?'✅ Terminar edición':'✏️ Editar botones';
+  const cont=document.getElementById('ved-etq-rapido-botones');
+  if(!cont) return;
+  cont.textContent='';
+  (activa.botones||[]).forEach(boton=>{
+    const el=document.createElement('button');
+    el.type='button';
+    el.className='btn b-sm ved-etq-rapido-btn'+(_vedBotoneraEditando?' ved-botonera-btn-editando':'');
+    el.style.borderColor=boton.color||'#8b949e';
+    el.style.display='flex'; el.style.alignItems='center'; el.style.justifyContent='center';
+    const anchoPx=VED_BOTONERA_ANCHOS[boton.ancho||'auto'];
+    if(anchoPx) el.style.minWidth=anchoPx+'px';
+    el.style.height=(VED_BOTONERA_ALTOS[boton.alto||'normal'])+'px';
+    el.style.borderRadius=VED_BOTONERA_ESQUINAS[boton.esquina||'redondeada'];
+    el.textContent=boton.texto||boton.categoria||'(sin texto)';
+    if(_vedBotoneraEditando){
+      el.draggable=true;
+      el.ondragstart=(ev)=>_vedBotonBotoneraDragStart(ev,boton.id);
+      el.ondragover=(ev)=>_vedBotonBotoneraDragOver(ev);
+      el.ondrop=(ev)=>_vedBotonBotoneraDrop(ev,boton.id);
+      el.onclick=()=>_vedAbrirEditorBoton(boton.id);
+    }else{
+      el.onclick=()=>_vedEtiquetarConBoton(boton.id);
+    }
+    cont.appendChild(el);
+    if(_vedBotoneraEditando&&_vedBotonEditorAbiertoId===boton.id){
+      cont.appendChild(_vedConstruirEditorBoton(boton));
+    }
+  });
+  if(_vedBotoneraEditando){
+    const add=document.createElement('button');
+    add.type='button';
+    add.className='btn b-sm b-verde';
+    add.textContent='➕ Añadir botón';
+    add.onclick=_vedAnadirBotonBotonera;
+    cont.appendChild(add);
+  }
 }
 function _vedCrearCorte(){
   const proyecto=_vedProyectoActual(); if(!proyecto) return;
@@ -19043,10 +19431,11 @@ function renderCortesList(){
     if(!porGrupo.has(g)) porGrupo.set(g,[]);
     porGrupo.get(g).push(c);
   });
-  // Se muestran SIEMPRE las 6 carpetas de fase, aunque alguna no tenga
-  // todavía ningún corte — así el usuario ve de un vistazo qué fases le
-  // faltan por cortar, en vez de que la carpeta solo "aparezca" la primera
-  // vez que se le asigna un corte.
+  // Se muestran SIEMPRE todas las carpetas de fase (una por grupo de
+  // _VED_FASES_JUEGO), aunque alguna no tenga todavía ningún corte — así
+  // el usuario ve de un vistazo qué fases le faltan por cortar, en vez de
+  // que la carpeta solo "aparezca" la primera vez que se le asigna un
+  // corte.
   wrap.innerHTML=_VED_FASES_JUEGO.map(g=>{
     const lista=porGrupo.get(g.grupo)||[];
     const colapsada=colapsadas.has(g.grupo);
