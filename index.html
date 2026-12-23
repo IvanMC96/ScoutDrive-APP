@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title id="page-title">Scoutdrive</title>
-<meta name="app-version" content="2026-12-22-7">
+<meta name="app-version" content="2026-12-23-1">
 
 <!-- ── AUTO-ACTUALIZACIÓN — comprueba si hay una versión más reciente
      publicada (al abrir la app y cada vez que se vuelve a ella tras
@@ -2358,7 +2358,7 @@ body.solo-lectura .ed-panel-form {
       </div>
       <button class="btn b-ghost b-sm" onclick="_vedCapturarFotograma()" title="Descarga una imagen (PNG) del fotograma actual con los dibujos que se vean en este instante">📸 Capturar fotograma</button>
     </div>
-    <p style="font-size:9.5px;color:var(--gris);margin:-4px 0 8px" title="Espacio: play/pausa · ←/→: ±5s · I/O: marcar inicio/fin · Doble toque sobre el vídeo: marca inicio y, con otro doble toque, el fin · Mientras dibujas: 1-9 y 0 eligen herramienta, T/R/J Texto/Regla/Jugador, E Editar forma, S Seguir jugador (tras detectar), Supr borra la forma seleccionada · Mantén pulsada una forma para borrarla">⌨️ Atajos: Espacio play/pausa · ←/→ ±5s · I/O marca inicio/fin · 📱 doble toque en el vídeo marca inicio/fin · (dibujando) 1-9/0 herramienta · T/R/J Texto/Regla/Jugador · E Editar · S Seguir jugador · Supr borra · mantener pulsado borra</p>
+    <p style="font-size:9.5px;color:var(--gris);margin:-4px 0 8px" title="Espacio: play/pausa · ←/→: ±5s · I/O: marcar inicio/fin · Doble toque sobre el vídeo: marca inicio y, con otro doble toque, el fin · Mientras dibujas: 1-9 y 0 eligen herramienta, T/R/J Texto/Regla/Jugador, E Editar forma, S Seguir jugador (tras detectar), M Seguimiento manual (arrastra en directo), Supr borra la forma seleccionada · Mantén pulsada una forma para borrarla">⌨️ Atajos: Espacio play/pausa · ←/→ ±5s · I/O marca inicio/fin · 📱 doble toque en el vídeo marca inicio/fin · (dibujando) 1-9/0 herramienta · T/R/J Texto/Regla/Jugador · E Editar · S Seguir jugador · M Seguimiento manual · Supr borra · mantener pulsado borra</p>
     </div><!-- /ved-ed-col-video -->
 
     <div class="ved-ed-col-herramientas">
@@ -2381,6 +2381,7 @@ body.solo-lectura .ed-panel-form {
       <button class="ved-tool-btn" data-tool="circulo" onclick="_vedElegirHerramienta('circulo')">○ Círculo</button>
       <button class="ved-tool-btn" data-tool="foco" onclick="_vedElegirHerramienta('foco')">💡 Foco</button>
       <button class="ved-tool-btn" data-tool="seguirJugador" onclick="_vedElegirHerramienta('seguirJugador')" title="Primero pulsa «🔍 Detectar jugadores» arriba. Con esta herramienta activa, toca a uno de los jugadores resaltados para que un foco lo siga automáticamente mientras dure este dibujo">🎯 Seguir jugador</button>
+      <button class="ved-tool-btn" data-tool="seguimientoManual" onclick="_vedElegirHerramienta('seguimientoManual')" title="Arrastra en directo sobre un jugador mientras el vídeo avanza, para grabar su posición a mano, instante a instante (como el seguimiento manual de MetricaSport). Toca un jugador ya detectado (o un foco ya colocado) para corregir/afinar su seguimiento, o un hueco vacío para crear uno 100% manual nuevo, sin IA">✋ Seguimiento manual</button>
       <button class="ved-tool-btn" data-tool="vision" onclick="_vedElegirHerramienta('vision')" title="Arrastra desde un jugador hacia donde mira, para marcar su campo de visión/exploración aproximado">👁️ Cono de visión</button>
       <button class="ved-tool-btn" data-tool="triangulo" onclick="_vedElegirHerramienta('triangulo')">△ Triángulo</button>
       <button class="ved-tool-btn" data-tool="enlace" onclick="_vedElegirHerramienta('enlace')">⛓️ Enlazar jugadores</button>
@@ -2423,7 +2424,8 @@ body.solo-lectura .ed-panel-form {
         <input type="text" id="ved-sel-numero-input" placeholder="Nº" maxlength="3" style="width:50px" onchange="_vedCambiarNumeroSeleccion()">
       </span>
       <span id="ved-sel-pista-wrap" style="display:none;align-items:center;gap:6px">
-        <span style="font-size:10.5px;color:var(--lila,#bc8cff)">🎯 Siguiendo a un jugador detectado</span>
+        <span style="font-size:10.5px;color:var(--lila,#bc8cff)">🎯 Siguiendo a un jugador</span>
+        <button class="btn b-ghost b-sm" onclick="_vedGrabarSeguimientoDesdeSeleccion()" title="Reproduce el vídeo y arrastra este foco en directo para corregir/afinar a mano su posición, sin perder el resto de su trayecto ya grabado">✋ Corregir a mano</button>
         <button class="btn b-ghost b-sm" onclick="_vedDejarDeSeguirSeleccion()" title="Lo fija en su posición actual y deja de moverse solo">🔓 Dejar de seguir</button>
       </span>
       <div class="ved-toolbar-sep"></div>
@@ -18647,6 +18649,7 @@ function _vedTeclaGlobal(ev){
   if(ev.key==='j'||ev.key==='J'){ if(_vedDibActivo){ ev.preventDefault(); _vedElegirHerramienta('jugador'); } return; }
   if(ev.key==='e'||ev.key==='E'){ if(_vedDibActivo){ ev.preventDefault(); _vedElegirHerramienta('editar'); } return; }
   if(ev.key==='s'||ev.key==='S'){ if(_vedDibActivo){ ev.preventDefault(); _vedElegirHerramienta('seguirJugador'); } return; }
+  if(ev.key==='m'||ev.key==='M'){ if(_vedDibActivo){ ev.preventDefault(); _vedElegirHerramienta('seguimientoManual'); } return; }
   if(ev.key==='Delete'||ev.key==='Backspace'){
     if(_vedDibActivo && _vedDibActivo.seleccionId){ ev.preventDefault(); _vedEliminarFormaSeleccionada(); }
     return;
@@ -19309,6 +19312,38 @@ const _VED_DETECCION_FALLOS_MAX=3; // muestras seguidas sin detectarlo antes de 
 const _VED_DETECCION_ANCHO_MAX=0.22; // ancho normalizado máximo plausible
 const _VED_DETECCION_ALTO_MAX=0.65; // alto normalizado máximo plausible
 const _VED_DETECCION_RATIO_MIN=1.05; // alto/ancho mínimo — de pie, una persona siempre es más alta que ancha
+// ── SEGUIMIENTO MANUAL (herramienta "✋ Seguimiento manual") ──
+// A petición del usuario, tras la detección automática (con o sin
+// enmascarado de césped): poder arrastrar en directo, mientras el vídeo
+// se reproduce, sobre un jugador (uno ya detectado, o uno nuevo del
+// todo, sin IA de por medio) para ir grabando su posición instante a
+// instante — igual que el "manual tracking" de MetricaSport. Reutiliza
+// EXACTAMENTE el mismo modelo de datos que la detección automática
+// (corte.tracking.pistas[].cajas, con _vedCentroPistaEn interpolando
+// entre muestras) — así todo lo que ya sabe seguir una pista (el foco
+// "🎯 Seguir jugador", la exportación, la invalidación al editar el
+// corte…) funciona también aquí sin ningún cambio.
+const _VED_GRABACION_MANUAL_INTERVALO=0.08; // segundos entre muestras grabadas a mano — más fino que los 0.4s de la detección automática, porque aquí no hay ningún modelo de por medio, solo la posición ya conocida del puntero
+const _VED_GRABACION_MANUAL_W=0.045, _VED_GRABACION_MANUAL_H=0.13; // tamaño por defecto de una caja manual nueva, cuando no hay ninguna otra cercana en el tiempo de la que copiarlo
+// Inserta (o actualiza, si ya hay una muestra muy cercana en el tiempo)
+// una entrada en pista.cajas, manteniendo el array ordenado por "t" —
+// así la grabación en directo no desordena el array del que depende la
+// interpolación (_vedCentroPistaEn) ni lo llena de muestras casi
+// duplicadas en cada vuelta del bucle de grabación.
+function _vedInsertarMuestraPista(pista,t,x,y,w,h){
+  const cajas=pista.cajas;
+  const eps=_VED_GRABACION_MANUAL_INTERVALO/2;
+  for(let i=0;i<cajas.length;i++){
+    if(Math.abs(cajas[i].t-t)<eps){
+      cajas[i].x=x; cajas[i].y=y;
+      if(w!=null) cajas[i].w=w;
+      if(h!=null) cajas[i].h=h;
+      return;
+    }
+    if(cajas[i].t>t){ cajas.splice(i,0,{t,x,y,w:w!=null?w:_VED_GRABACION_MANUAL_W,h:h!=null?h:_VED_GRABACION_MANUAL_H}); return; }
+  }
+  cajas.push({t,x,y,w:w!=null?w:_VED_GRABACION_MANUAL_W,h:h!=null?h:_VED_GRABACION_MANUAL_H});
+}
 let _vedModeloDeteccionPromesa=null;
 function _vedCargarModeloDeteccion(){
   if(window.__vedDetectorFake) return Promise.resolve(window.__vedDetectorFake);
@@ -19731,9 +19766,72 @@ function _vedActualizarEstadoDeteccion(){
   if(!estadoBtn||!estadoTxt||!_vedDibActivo) return;
   const proyecto=_vedProyectoActual();
   const corte=proyecto&&(proyecto.cortes||[]).find(c=>c.id===_vedDibActivo.corteId);
-  const n=corte&&corte.tracking&&corte.tracking.pistas?corte.tracking.pistas.length:0;
+  const pistas=(corte&&corte.tracking&&corte.tracking.pistas)||[];
+  const n=pistas.length;
+  const nManual=pistas.filter(p=>p.manual).length;
   estadoBtn.textContent=n?'🔄 Repetir detección':'🔍 Detectar jugadores';
-  estadoTxt.textContent=n?('👥 '+n+' jugador'+(n===1?'':'es')+' detectado'+(n===1?'':'s')+' en este corte'):'Sin detectar todavía en este corte';
+  let txt='Sin detectar todavía en este corte';
+  if(n){
+    txt='👥 '+n+' jugador'+(n===1?'':'es')+' en este corte';
+    if(nManual) txt+=' ('+nManual+' a mano)';
+  }
+  estadoTxt.textContent=txt;
+}
+// ── Grabación en directo de seguimiento manual (ver constantes y
+// _vedInsertarMuestraPista más arriba) ──
+// Empieza (o reanuda, si ya había una grabación en curso) a grabar la
+// posición arrastrada sobre una pista concreta — arranca un bucle en
+// requestAnimationFrame que, en cada vuelta, lee el instante ACTUAL del
+// vídeo (no solo cuando se mueve el ratón/dedo) y graba una muestra en la
+// posición conocida más reciente del puntero. Así, si el jugador apenas
+// se mueve y el usuario mantiene el dedo quieto encima suyo, se sigue
+// grabando su posición mientras el vídeo avanza, en vez de dejar un hueco
+// en el trayecto. Si el vídeo está en pausa, lo arranca — "arrastrar en
+// directo mientras se reproduce" es justo el flujo pedido.
+function _vedEmpezarGrabacionManual(corte,pistaId,nx,ny){
+  if(!_vedDibActivo) return;
+  _vedDibActivo.grabacionManual={corteId:corte.id,pistaId,ultimaPosNorm:{x:nx,y:ny},ultimoTGrabado:null,rafId:null};
+  const video=document.getElementById('ved-video');
+  if(video&&video.paused) video.play().catch(()=>{});
+  toast('🔴 Grabando seguimiento manual — arrastra sobre el jugador; suelta para terminar');
+  _vedBucleGrabacionManual();
+}
+function _vedBucleGrabacionManual(){
+  if(!_vedDibActivo||!_vedDibActivo.grabacionManual) return;
+  const g=_vedDibActivo.grabacionManual;
+  const video=document.getElementById('ved-video');
+  const proyecto=_vedProyectoActual();
+  const corte=proyecto&&(proyecto.cortes||[]).find(c=>c.id===g.corteId);
+  if(video&&corte){
+    const tRel=video.currentTime-corte.inicio;
+    const duracion=corte.fin-corte.inicio;
+    if(tRel>=-0.001&&tRel<=duracion+0.001&&(g.ultimoTGrabado==null||Math.abs(tRel-g.ultimoTGrabado)>=_VED_GRABACION_MANUAL_INTERVALO)){
+      const pistas=(corte.tracking&&corte.tracking.pistas)||[];
+      const pista=pistas.find(p=>p.id===g.pistaId);
+      if(pista){
+        _vedInsertarMuestraPista(pista,Math.max(0,Math.min(duracion,tRel)),g.ultimaPosNorm.x,g.ultimaPosNorm.y,null,null);
+        g.ultimoTGrabado=tRel;
+      }
+    }
+    _vedRedibujarOverlayTrabajo();
+    if(tRel>=duracion){ video.pause(); _vedDetenerGrabacionManual(); return; }
+  }
+  g.rafId=requestAnimationFrame(_vedBucleGrabacionManual);
+}
+// Para la grabación en curso (al soltar el dedo/ratón, llegar al final
+// del corte, cambiar de herramienta o salir del modo dibujo) — deja lo ya
+// grabado guardado de verdad (saveVDB, igual que al terminar la
+// detección automática, porque corte.tracking no forma parte del
+// "trabajo" en borrador que solo se guarda con «💾 Guardar dibujos»).
+function _vedDetenerGrabacionManual(){
+  if(!_vedDibActivo||!_vedDibActivo.grabacionManual) return;
+  const g=_vedDibActivo.grabacionManual;
+  if(g.rafId) cancelAnimationFrame(g.rafId);
+  _vedDibActivo.grabacionManual=null;
+  saveVDB();
+  _vedActualizarEstadoDeteccion();
+  toast('✅ Seguimiento manual guardado');
+  _vedRedibujarOverlayTrabajo();
 }
 // ¿Hay una pista detectada bajo el punto (px,py, en píxeles de canvas),
 // en el instante tRel? Usada por la herramienta "🎯 Seguir jugador" para
@@ -19774,7 +19872,7 @@ function _vedAbrirDibujo(corteId){
   // comportaban todos los dibujos antes de añadir este control, para que
   // nada cambie a menos que el usuario decida activar el modo "por
   // momento" (ver _vedCambiarTiempoDibujo/_vedUsarMomentoActual).
-  _vedDibActivo={corteId,herramienta:'flecha',color:'#f85149',trabajo,puntoInicial:null,puntosEnlace:[],seleccionId:null,arrastreForma:null,arrastreResize:null,tiempoT0:0,tiempoDur:null};
+  _vedDibActivo={corteId,herramienta:'flecha',color:'#f85149',trabajo,puntoInicial:null,puntosEnlace:[],seleccionId:null,arrastreForma:null,arrastreResize:null,tiempoT0:0,tiempoDur:null,grabacionManual:null};
   document.getElementById('ved-herramientas-vacio').style.display='none';
   document.getElementById('ved-toolbar').style.display='flex';
   document.getElementById('ved-deteccion-panel').style.display='flex';
@@ -19795,6 +19893,10 @@ function _vedAbrirDibujo(corteId){
 }
 function _vedElegirHerramienta(t){
   if(!_vedDibActivo) return;
+  // Cambiar de herramienta con una grabación de seguimiento manual en
+  // curso la para primero (guardando lo ya grabado) — mejor eso que dejar
+  // un bucle de grabación huérfano corriendo de fondo.
+  if(_vedDibActivo.grabacionManual) _vedDetenerGrabacionManual();
   _vedDibActivo.herramienta=t;
   // Cambiar de herramienta durante un enlace/área a medio hacer lo
   // descarta — evita dejar "colgada" una cadena de puntos a medias si el
@@ -19911,6 +20013,18 @@ function _vedPointerDown(ev){
   const box=_vedLetterbox(canvas.width,canvas.height,video.videoWidth,video.videoHeight);
   const formaTocada=_vedBuscarFormaEnPunto(px,py,box);
   if(formaTocada){
+    // Con "✋ Seguimiento manual" activa, tocar un foco que YA sigue a una
+    // pista (detectada o manual) no lo mueve/desengancha como un arrastre
+    // normal — empieza (o reanuda) a GRABAR su posición en directo sobre
+    // esa misma pista, para corregir/afinar su trayecto sin perder lo que
+    // ya tenía grabado fuera de este tramo.
+    if(_vedDibActivo.herramienta==='seguimientoManual' && formaTocada.tipo==='foco' && formaTocada.pistaId){
+      _vedSeleccionarForma(formaTocada);
+      const proyecto=_vedProyectoActual();
+      const corte=proyecto&&(proyecto.cortes||[]).find(c=>c.id===_vedDibActivo.corteId);
+      if(corte) _vedEmpezarGrabacionManual(corte,formaTocada.pistaId,nx,ny);
+      return;
+    }
     _vedSeleccionarForma(formaTocada);
     _vedDibActivo.arrastreForma={id:formaTocada.id,ultimoNx:nx,ultimoNy:ny};
     // Mantener pulsada una forma (sin arrastrarla) ofrece borrarla — un
@@ -19977,10 +20091,54 @@ function _vedPointerDown(ev){
     toast('🎯 Foco siguiendo a este jugador — se moverá solo mientras dure este dibujo');
     return;
   }
+  if(_vedDibActivo.herramienta==='seguimientoManual'){
+    // Toca un jugador YA detectado (resaltado igual que con "🎯 Seguir
+    // jugador", ver _vedRedibujarOverlayTrabajo) pero que todavía no tiene
+    // un foco colocado: se le crea uno y se empieza a grabar su posición
+    // en directo sobre esa misma pista (para afinar la detección
+    // automática desde el primer instante). Si no hay ningún jugador
+    // detectado bajo el dedo, se crea un seguimiento 100% manual nuevo,
+    // sin IA de por medio — pensado para cuando la detección automática
+    // no encuentra bien a ese jugador, o directamente no se ha usado.
+    const proyecto=_vedProyectoActual();
+    const corte=proyecto&&(proyecto.cortes||[]).find(c=>c.id===_vedDibActivo.corteId);
+    if(!corte) return;
+    const tRel=video.currentTime-corte.inicio;
+    const pistas=(corte.tracking&&corte.tracking.pistas)||[];
+    const pistaDetectada=_vedPistaEnPunto(pistas,tRel,px,py,box);
+    if(pistaDetectada){
+      const centro=_vedCentroPistaEn(pistas,pistaDetectada.id,tRel)||{x:nx,y:ny};
+      const forma={id:_vedId('d'),tipo:'foco',pistaId:pistaDetectada.id,cx:centro.x,cy:centro.y,r:0.035,color:_vedColorPorEquipo(pistaDetectada.equipo),t:_vedDibActivo.tiempoT0||0,dur:_vedDibActivo.tiempoDur===undefined?null:_vedDibActivo.tiempoDur};
+      _vedDibActivo.trabajo.push(forma);
+      _vedTerminarFormaRecienCreada(forma);
+      _vedEmpezarGrabacionManual(corte,pistaDetectada.id,nx,ny);
+      return;
+    }
+    if(!corte.tracking) corte.tracking={version:1,intervaloMuestreo:_VED_DETECCION_INTERVALO,generadoEn:new Date().toISOString(),pistas:[]};
+    const nuevaPista={id:_vedId('pista'),equipo:null,colorMedio:null,manual:true,cajas:[{t:Math.max(0,tRel),x:nx,y:ny,w:_VED_GRABACION_MANUAL_W,h:_VED_GRABACION_MANUAL_H}]};
+    corte.tracking.pistas.push(nuevaPista);
+    const forma={id:_vedId('d'),tipo:'foco',pistaId:nuevaPista.id,cx:nx,cy:ny,r:0.035,color:_vedColorPorEquipo(null),t:_vedDibActivo.tiempoT0||0,dur:_vedDibActivo.tiempoDur===undefined?null:_vedDibActivo.tiempoDur};
+    _vedDibActivo.trabajo.push(forma);
+    _vedTerminarFormaRecienCreada(forma);
+    toast('✋ Nuevo seguimiento manual — arrastra sobre el jugador mientras avanza el vídeo');
+    _vedEmpezarGrabacionManual(corte,nuevaPista.id,nx,ny);
+    return;
+  }
   _vedDibActivo.puntoInicial={nx,ny};
 }
 function _vedPointerMove(ev){
   if(!_vedDibActivo) return;
+  if(_vedDibActivo.grabacionManual){
+    // El propio bucle de grabación (_vedBucleGrabacionManual, en
+    // requestAnimationFrame) es quien de verdad graba muestras y
+    // repinta — aquí solo se actualiza la posición más reciente
+    // conocida del puntero, para que se siga grabando esa misma
+    // posición aunque el dedo/ratón se quede quieto mientras el vídeo
+    // avanza (en vez de depender de que llegue un pointermove nuevo).
+    const {nx,ny}=_vedCoordNormalizada(ev);
+    _vedDibActivo.grabacionManual.ultimaPosNorm={x:nx,y:ny};
+    return;
+  }
   if(_vedDibActivo.arrastreResize){
     const {nx,ny}=_vedCoordNormalizada(ev);
     const forma=_vedDibActivo.trabajo.find(d=>d.id===_vedDibActivo.arrastreResize.id);
@@ -20012,6 +20170,9 @@ function _vedPointerMove(ev){
 }
 function _vedPointerUp(ev){
   if(!_vedDibActivo) return;
+  // Soltar el dedo/ratón termina la grabación de seguimiento manual —
+  // guarda lo ya grabado de verdad (ver _vedDetenerGrabacionManual).
+  if(_vedDibActivo.grabacionManual){ _vedDetenerGrabacionManual(); return; }
   // Soltar el dedo/ratón antes de que pase el tiempo de pulsación
   // mantenida cancela la opción de borrar — ha sido un toque normal (o un
   // arrastre, que ya la canceló antes en _vedPointerMove).
@@ -20363,6 +20524,23 @@ function _vedDejarDeSeguirSeleccion(){
   toast('📍 Este foco ya no sigue al jugador automáticamente');
   _vedRedibujarOverlayTrabajo();
 }
+// Botón "✋ Corregir a mano" del panel: empieza a grabar seguimiento
+// manual directamente sobre la pista del foco ya seleccionado — mismo
+// efecto que elegir la herramienta "✋ Seguimiento manual" y tocar ese
+// mismo foco, pero sin tener que cambiar de herramienta ni volver a
+// tocarlo, para corregir rápido una pista recién creada con "🎯 Seguir
+// jugador" o con la detección automática.
+function _vedGrabarSeguimientoDesdeSeleccion(){
+  const d=_vedFormaSeleccionadaActual();
+  if(!d||d.tipo!=='foco'||!d.pistaId||!_vedDibActivo) return;
+  const proyecto=_vedProyectoActual();
+  const corte=proyecto&&(proyecto.cortes||[]).find(c=>c.id===_vedDibActivo.corteId);
+  if(!corte) return;
+  _vedElegirHerramienta('seguimientoManual');
+  _vedSeleccionarForma(d);
+  const r=_vedResolverForma(d);
+  _vedEmpezarGrabacionManual(corte,d.pistaId,r.cx,r.cy);
+}
 // ── Control de "cuándo se ve" cada forma (aparece en un momento del
 // corte y dura unos segundos, en vez de verse durante todo el corte) ──
 function _vedCorteActivaDibujo(){
@@ -20543,15 +20721,28 @@ function _vedRedibujarOverlayTrabajo(formaEnCurso){
     const forma=_vedDibActivo.trabajo.find(d=>d.id===_vedDibActivo.seleccionId);
     if(forma) _vedDibujarResaltado(canvas.getContext('2d'),forma,box);
   }
-  // Con la herramienta "🎯 Seguir jugador" activa, se resaltan los
-  // jugadores ya detectados (si los hay) para saber a cuál tocar — fuera
-  // de esa herramienta no se dibuja nada de esto, para no ensuciar el
-  // resto de herramientas con cajas que no pintan nada ahí.
-  if(_vedDibActivo.herramienta==='seguirJugador'){
+  // Con "🎯 Seguir jugador" o "✋ Seguimiento manual" activas, se resaltan
+  // los jugadores ya detectados (si los hay) para saber a cuál tocar —
+  // fuera de esas herramientas no se dibuja nada de esto, para no
+  // ensuciar el resto de herramientas con cajas que no pintan nada ahí.
+  if(_vedDibActivo.herramienta==='seguirJugador'||_vedDibActivo.herramienta==='seguimientoManual'){
     const proyecto=_vedProyectoActual();
     const corte=proyecto&&(proyecto.cortes||[]).find(c=>c.id===_vedDibActivo.corteId);
     const pistas=(corte&&corte.tracking&&corte.tracking.pistas)||[];
     if(pistas.length) _vedDibujarPistasDetectadas(canvas.getContext('2d'),box,pistas,video.currentTime-corte.inicio);
+  }
+  // Indicador visual de que hay una grabación de seguimiento manual en
+  // curso — para que quede claro que arrastrar aquí no mueve el foco
+  // suelto, sino que está dejando un rastro grabado.
+  if(_vedDibActivo.grabacionManual){
+    const ctx=canvas.getContext('2d');
+    ctx.save();
+    ctx.font='bold 13px sans-serif';
+    ctx.fillStyle='rgba(0,0,0,0.55)';
+    ctx.fillRect(6,6,206,22);
+    ctx.fillStyle='#f85149';
+    ctx.fillText('🔴 Grabando seguimiento manual…',12,22);
+    ctx.restore();
   }
 }
 // Dibuja un resaltado translúcido (coloreado por equipo) sobre cada
@@ -20602,6 +20793,7 @@ function _vedBorrarTodoDibujo(){
   });
 }
 function _vedSalirModoDibujo(){
+  if(_vedDibActivo&&_vedDibActivo.grabacionManual) _vedDetenerGrabacionManual();
   _vedCancelarPulsacionLarga();
   _vedDibActivo=null;
   document.getElementById('ved-toolbar').style.display='none';
