@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title id="page-title">Scoutdrive</title>
-<meta name="app-version" content="2026-12-23-7">
+<meta name="app-version" content="2026-12-23-9">
 
 <!-- ── AUTO-ACTUALIZACIÓN — comprueba si hay una versión más reciente
      publicada (al abrir la app y cada vez que se vuelve a ella tras
@@ -104,6 +104,17 @@ body{font-family:'Segoe UI',system-ui,Arial,sans-serif;background:var(--bg);colo
 .topbar{background:var(--bg2);border-bottom:1px solid var(--border);
   padding:0 20px;height:52px;display:flex;align-items:center;
   justify-content:space-between;position:sticky;top:0;z-index:300;}
+/* 🎙️ Comandos de voz — botón del topbar (pulsando entra en "escuchando",
+   con un pulso rojo para que se note a distancia que el micro está
+   activo) y los 2 avisos flotantes (ver el HTML justo debajo del topbar). */
+#btn-voz.voz-activo{background:#b91c1c;color:#fff;animation:vozPulso 1.2s ease-in-out infinite;}
+@keyframes vozPulso{0%,100%{box-shadow:0 0 0 0 rgba(185,28,28,.55);}50%{box-shadow:0 0 0 7px rgba(185,28,28,0);}}
+.voz-aviso{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:900;
+  background:var(--bg2);border:1px solid var(--border2);border-radius:10px;
+  padding:10px 14px;box-shadow:var(--shadow);font-size:12.5px;color:var(--blanco);
+  display:flex;align-items:center;gap:10px;max-width:92vw;}
+.voz-confirmacion{border-color:var(--azul);}
+.voz-punto-rec{width:9px;height:9px;border-radius:50%;background:#f85149;flex-shrink:0;animation:vozPulso 1.2s ease-in-out infinite;}
 .brand{display:flex;align-items:center;gap:10px;cursor:pointer;}
 .brand-logo{width:36px;height:36px;border-radius:7px;object-fit:contain;
   background:var(--bg3);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;}
@@ -1515,7 +1526,23 @@ body.solo-lectura .ed-panel-form {
   <div class="top-right" id="top-right-ed" style="display:none">
     <button class="btn b-ghost" id="btn-volver" onclick="volverDB()">← Volver</button>
   </div>
+  <button class="btn b-ghost b-sm" id="btn-voz" onclick="_vozAlternarEscucha()" title="Comando de voz" style="flex-shrink:0;margin-left:8px;display:none">🎙️</button>
   <button class="btn b-ghost b-sm" onclick="confirmarCerrarSesion()" title="Cerrar sesión" style="flex-shrink:0;margin-left:8px">🚪</button>
+</div>
+
+<!-- ── 🎙️ COMANDOS DE VOZ — dos avisos flotantes, siempre por encima de
+     cualquier vista (fixed, fuera del flujo normal de #topbar/.vista):
+     uno mientras se está escuchando (con la transcripción en vivo,
+     interimResults), y otro que muestra lo entendido y da un par de
+     segundos para cancelar antes de ejecutar la acción. Ver _vozAlternarEscucha
+     y _vozEjecutarAccion más abajo (bloque de scripts). ── -->
+<div class="voz-aviso voz-escuchando" id="voz-escuchando" style="display:none">
+  <span class="voz-punto-rec"></span>
+  <span>🎙️ Escuchando… <span id="voz-transcripcion-parcial" style="font-weight:400;color:var(--gris)"></span></span>
+</div>
+<div class="voz-aviso voz-confirmacion" id="voz-confirmacion" style="display:none">
+  <span id="voz-confirmacion-texto"></span>
+  <button class="btn b-ghost b-sm" onclick="_vozCancelarAccionPendiente()">✕ Cancelar</button>
 </div>
 
 <!-- ── MENÚ LATERAL ("3 rayas") — acceso rápido a secciones y clubes ── -->
@@ -22003,6 +22030,677 @@ async function _vedExportarSeleccionSeparados(){
     await new Promise(r=>setTimeout(r,400));
   }
 }
+
+// ══════════════════════════════════════════════════════════════════
+// 🎙️ COMANDOS DE VOZ — pedido por el usuario: "quiero ver las
+// estadísticas de Sergio Peredo, delantero del Gironense" (navegación/
+// búsqueda, desde cualquier pantalla) y "corta este corte" / "corta ahora
+// y es transición ofensiva" (crear un clip ya mismo, dentro del editor de
+// vídeo). Se investigó primero: ningún competidor conocido (Metrica
+// Sports, Once Sport, Hudl Sportscode) tiene comandos de voz hoy — esto
+// es terreno nuevo, no hay un patrón de referencia que copiar. También se
+// confirmó que la Web Speech API (`SpeechRecognition`) SÍ funciona en
+// Chrome/Android y en Safari/iOS — incluido instalada como app en la
+// pantalla de inicio, pese a que algunas tablas de compatibilidad quedan
+// desactualizadas en ese punto — aunque va con el prefijo
+// `webkitSpeechRecognition` en Safari y normalmente necesita conexión a
+// internet (el reconocimiento no es 100% local). Se acotó con
+// `AskUserQuestion` (4 preguntas, todas resueltas con la opción
+// recomendada): activación con un botón de "pulsar para hablar" (no
+// "siempre escuchando", menos fiable y gasta más batería/datos), alcance
+// en los dos sitios pedidos (búsqueda global + comandos del editor),
+// mostrar lo entendido con ~2s para cancelar antes de ejecutar (no actuar
+// a ciegas, dado el ruido típico de un campo de fútbol), y de propina 3
+// comandos más: marcar inicio/fin, deshacer el último clip, y abrir un
+// partido por su nombre.
+//
+// Como esta app no tiene backend propio (Code.gs no se puede tocar, ver
+// las notas de este proyecto) ni ninguna integración con un LLM, el
+// "entendimiento" NO es IA de verdad — es un intérprete de reglas
+// (palabras clave + la misma búsqueda difusa por acentos/erratas que ya
+// usa la ficha de jugadores, `_fuzzyMatch`/`_normalizarBusqueda`/
+// `_distanciaEdicion`/`_palabraParecida`, línea ~3938 y siguientes) que
+// reconoce un puñado de formas de pedir cada acción, no cualquier frase
+// libre. Server/IA externa habría significado exponer una clave de API en
+// un archivo HTML público, o tocar el backend (Code.gs) — ambas cosas
+// fuera de lo que se puede hacer aquí.
+const VOZ_LANG='es-ES';
+const VOZ_VENTANA_CONFIRMACION_MS=2000; // tiempo para cancelar antes de ejecutar
+
+function _vozReconocimientoDisponible(){
+  return !!(window.SpeechRecognition||window.webkitSpeechRecognition);
+}
+
+// ── Tabla de sinónimos de categoría: _VED_FASES_JUEGO solo tiene el
+// nombre "oficial" de cada categoría (el que se usa en los desplegables),
+// pero al hablar es natural decir variantes ("contra" en vez de
+// "Contraataque", "corner" sin tilde, "penalty" en inglés...). Las claves
+// van normalizadas (sin acentos, minúsculas) con _normalizarBusqueda.
+const _VOZ_ALIAS_CATEGORIA={
+  'contraataque':'Contraataque','contra':'Contraataque',
+  'transicion ofensiva':'Transición ofensiva',
+  'transicion defensiva':'Transición defensiva',
+  'contrapressing':'Contrapressing','contra pressing':'Contrapressing',
+  'corner':'Córner','saque de esquina':'Córner',
+  'penalti':'Penalti','penalty':'Penalti','penal':'Penalti',
+  'falta':'Falta',
+  'saque de banda':'Saque de banda','lateral':'Saque de banda',
+  'saque de puerta':'Saque de puerta','saque de porteria':'Saque de puerta',
+  'gol a favor':'Gol a favor','gol nuestro':'Gol a favor','golazo':'Gol a favor','gol nuestro de favor':'Gol a favor',
+  'gol en contra':'Gol en contra','gol rival':'Gol en contra','nos meten gol':'Gol en contra','gol de ellos':'Gol en contra',
+  'ataque organizado':'Ataque organizado',
+  'salida de balon':'Salida de balón',
+  'posesion':'Posesión / circulación','circulacion':'Posesión / circulación','posesion y circulacion':'Posesión / circulación',
+  'ocupacion de area':'Ocupación de área',
+  'repliegue':'Repliegue defensivo','repliegue defensivo':'Repliegue defensivo',
+  'defensa organizada':'Defensa organizada',
+  'presion alta':'Presión alta','presion':'Presión alta',
+  'defensa de area':'Defensa de área',
+  'otra':'Otra','otros':'Otra','sin categoria':'Otra',
+};
+// Intenta reconocer una categoría dentro de un fragmento de frase — primero
+// por el alias exacto normalizado, luego probando cada categoría/alias
+// como SUBCADENA del fragmento (para frases con palabras de más
+// alrededor, p.ej. "es transición ofensiva ya" → debe encontrar
+// "transición ofensiva"), y como último recurso tolerando una errata leve
+// con _distanciaEdicion. Devuelve el nombre OFICIAL de la categoría, o
+// null si no se reconoce ninguna con suficiente confianza.
+function _vozResolverCategoria(fragmento){
+  const frag=_normalizarBusqueda((fragmento||'').trim());
+  if(!frag) return null;
+  if(_VOZ_ALIAS_CATEGORIA[frag]) return _VOZ_ALIAS_CATEGORIA[frag];
+  const categoriasOficiales=_VED_FASES_JUEGO.flatMap(g=>g.categorias);
+  const candidatos=Object.keys(_VOZ_ALIAS_CATEGORIA).concat(categoriasOficiales.map(c=>_normalizarBusqueda(c)));
+  // Subcadena en cualquier sentido (el fragmento contiene al candidato, o
+  // al revés — por si el reconocimiento de voz añade o se come alguna
+  // palabra de relleno).
+  for(const cand of candidatos){
+    if(!cand) continue;
+    if(frag.includes(cand)||cand.includes(frag)){
+      return _VOZ_ALIAS_CATEGORIA[cand]||categoriasOficiales.find(c=>_normalizarBusqueda(c)===cand)||null;
+    }
+  }
+  // Tolerancia a errata leve, solo si el fragmento es razonablemente corto
+  // (para no confundir una frase larga con una categoría parecida).
+  if(frag.length<=28){
+    for(const cand of candidatos){
+      if(cand&&_distanciaEdicion(frag,cand,2)<=2){
+        return _VOZ_ALIAS_CATEGORIA[cand]||categoriasOficiales.find(c=>_normalizarBusqueda(c)===cand)||null;
+      }
+    }
+  }
+  return null;
+}
+// Quita las palabras de relleno más típicas de estos comandos, para dejar
+// solo el nombre (de jugador, partido o categoría) que se quiere buscar.
+function _vozQuitarRelleno(texto){
+  return (texto||'')
+    .replace(/\b(por favor|ahora mismo|ahora|esto|este corte|y es|que es|es la categoria|la categoria|categoria|de categoria)\b/gi,' ')
+    .replace(/\s+/g,' ').trim();
+}
+// ── Interpreta una transcripción ya reconocida y devuelve la acción a
+// realizar, o null si no se entiende nada reconocible. El orden de las
+// comprobaciones importa: las acciones de "escribir" (deshacer/marcar/
+// cortar/abrir) se comprueban primero por su palabra disparadora propia;
+// si ninguna encaja, se asume que es una búsqueda de jugador (la acción
+// por defecto, de solo lectura, para que frases naturales como "quiero
+// ver las estadísticas de..." funcionen sin tener que memorizar una
+// fórmula exacta).
+function _vozInterpretarComando(textoOriginal){
+  const texto=(textoOriginal||'').trim();
+  if(!texto) return null;
+  const norm=_normalizarBusqueda(texto);
+
+  if(/\b(deshaz|deshacer|borra el ultimo|quita el ultimo)\b/.test(norm)){
+    return {accion:'deshacer_corte',resumen:'Deshacer el último clip creado'};
+  }
+  if(/\bmarca(r)?\b/.test(norm)&&/\b(inicio|principio)\b/.test(norm)){
+    return {accion:'marcar_inicio',resumen:'Marcar inicio del corte en el instante actual'};
+  }
+  if(/\bmarca(r)?\b/.test(norm)&&/\b(fin|final)\b/.test(norm)){
+    return {accion:'marcar_fin',resumen:'Marcar fin del corte en el instante actual'};
+  }
+  if(/\b(corta|cortar|crea un clip|crear clip|etiqueta)\b/.test(norm)){
+    const resto=_vozQuitarRelleno(texto.replace(/.*?\b(corta|cortar|crea un clip|crear clip|etiqueta)\b/i,''));
+    const categoria=_vozResolverCategoria(resto);
+    return {
+      accion:'cortar',
+      categoria:categoria||'',
+      resumen:categoria?('Crear clip ahora — categoría «'+categoria+'»'):'Crear clip ahora (sin categoría todavía)',
+    };
+  }
+  if(/\b(abre|abrir)\b/.test(norm)&&/\b(partido|proyecto|video|vídeo)\b/.test(norm)){
+    const resto=_vozQuitarRelleno(texto.replace(/.*?\b(abre|abrir)\b/i,'').replace(/\b(el|un|contra el|contra|partido|proyecto|video|vídeo)\b/gi,' '));
+    return {accion:'abrir_partido',nombre:resto,resumen:'Abrir el partido «'+resto+'»'};
+  }
+
+  // ── Lo que sigue son los comandos añadidos cuando el usuario pidió
+  // "poder ir de una sección a otra por voz... acceder a cualquier
+  // jugador por nombre, dorsal o equipo, a cualquier ficha de equipo
+  // nombrándolo, también por temporada, ver los goles a favor y en
+  // contra, y ver las últimas alineaciones". Se acotó con
+  // `AskUserQuestion` (2 preguntas, ambas resueltas con la opción
+  // recomendada): "jugadores/plantilla del X" sin nombrar a nadie en
+  // concreto SÍ abre la lista de la plantilla de ese equipo; y al pedir
+  // una temporada que no es la actual, se avisa con los números de esa
+  // temporada y se abre igualmente la ficha (la ficha editable solo
+  // puede mostrar la temporada en curso — limitación ya existente de la
+  // app, no algo que cambie esta ronda).
+
+  // OJO (lección ya aprendida en la ronda anterior con "estadísticas"):
+  // todas las extracciones de aquí en adelante trabajan sobre `norm` (el
+  // texto YA sin acentos/minúsculas), nunca sobre `texto` (el original) —
+  // si no, un disparador con tilde como "alineación" nunca encontraría
+  // coincidencia al buscarlo con su forma sin tilde dentro del texto
+  // original, que SÍ la lleva.
+
+  // "plantilla del Betis" / "jugadores del Gironense" (sin nombrar a un
+  // jugador en concreto) → lista la plantilla de ese equipo. Si el texto
+  // que queda tras quitar el disparador no resuelve a ningún equipo real,
+  // _vozEjecutarAccion no encuentra nada y avisa — no hace falta
+  // comprobarlo aquí (simétrico con el resto de acciones, que resuelven
+  // contra la base de datos en el momento de ejecutar, no al interpretar).
+  if(/\b(plantilla|jugadores)\b/.test(norm)&&/\b(del|de la|de)\b/.test(norm)){
+    const resto=_vozQuitarRelleno(norm.replace(/\b(plantilla|jugadores)\b/gi,' ').replace(/\b(del|de la|de)\b/gi,' '));
+    if(resto) return {accion:'listar_plantilla',equipo:resto,resumen:'Ver la plantilla de «'+resto+'»'};
+  }
+
+  // "el 9 del Betis" / "número 7 del Gironense" / "dorsal 4 del Betis" —
+  // busca un jugador por dorsal (campo j.dor) + equipo, en vez de por
+  // nombre. Exige un número corto (1-2 dígitos, ningún dorsal real tiene
+  // más) seguido de "del/de la/de" para no confundir un número suelto
+  // dentro de cualquier otra frase con un dorsal.
+  {
+    const mDorsal=norm.match(/\b(?:numero|dorsal|el|la)?\s*(\d{1,2})\s*(?:del|de la|de)\b/);
+    if(mDorsal){
+      const resto=_vozQuitarRelleno(norm.replace(/\d{1,2}/g,' ').replace(/\b(numero|dorsal|el|la|del|de la|de)\b/gi,' '));
+      if(resto) return {accion:'jugador_por_dorsal',dorsal:mDorsal[1],equipo:resto,resumen:'Abrir el dorsal '+mDorsal[1]+' de «'+resto+'»'};
+    }
+  }
+
+  // "alineación del Betis" / "última alineación del Gironense" / "once
+  // titular del Betis en la jornada 5" / "alineación del Betis en
+  // 2023-24".
+  if(/\b(alineacion(es)?|once titular|titulares)\b/.test(norm)&&/\b(del|de la|de)\b/.test(norm)){
+    const mJornada=norm.match(/\bjornada\s*(\d+)\b/);
+    let resto=norm.replace(/\b(alineacion(es)?|once titular|titulares)\b/g,' ');
+    if(mJornada) resto=resto.replace(new RegExp('jornada\\s*'+mJornada[1]),' ');
+    const temporada=_vozExtraerFragmentoTemporada(resto);
+    if(temporada) resto=resto.replace(temporada.fragmentoOriginal,' ');
+    resto=_vozQuitarRelleno(resto.replace(/\b(del|de la|de|ultima|la|el|en)\b/gi,' '));
+    if(resto) return {
+      accion:'alineacion_equipo',equipo:resto,
+      jornada:mJornada?mJornada[1]:'',
+      temporada:temporada?temporada.texto:'',
+      resumen:'Ver alineación'+(mJornada?' de la jornada '+mJornada[1]:' más reciente')+' de «'+resto+'»',
+    };
+  }
+
+  // "goles a favor del Betis" / "goles en contra del Gironense" /
+  // "goles del Betis" (ambos a la vez).
+  if(/\bgoles?\b/.test(norm)){
+    const aFavor=/\b(a favor|nuestros|que hemos marcado)\b/.test(norm);
+    const enContra=/\b(en contra|encajados|que nos han marcado)\b/.test(norm);
+    let resto=norm.replace(/\bgoles?\b/g,' ');
+    const temporada=_vozExtraerFragmentoTemporada(resto);
+    if(temporada) resto=resto.replace(temporada.fragmentoOriginal,' ');
+    resto=_vozQuitarRelleno(resto.replace(/\b(a favor|en contra|del equipo|nuestros|encajados|que hemos marcado|que nos han marcado|del|de la|de|en)\b/gi,' '));
+    if(resto) return {
+      accion:'goles_equipo',equipo:resto,
+      calificador:aFavor&&!enContra?'favor':(enContra&&!aFavor?'contra':''),
+      temporada:temporada?temporada.texto:'',
+      resumen:'Ver goles'+(aFavor&&!enContra?' a favor':(enContra&&!aFavor?' en contra':''))+' de «'+resto+'»',
+    };
+  }
+
+  // Ficha de un equipo con palabra explícita "equipo"/"club" — así no se
+  // confunde con la ficha de un JUGADOR, que normalmente no se pide
+  // diciendo esas palabras.
+  if(/\b(equipo|club)\b/.test(norm)){
+    let resto=norm.replace(/\b(equipo|club|abre|abrir|ficha de|ficha del|accede a|accede al|ver el|ver al|ver la|llevame a|llevame al|el|la|al|del|de la|de)\b/gi,' ');
+    const temporada=_vozExtraerFragmentoTemporada(resto);
+    if(temporada) resto=resto.replace(temporada.fragmentoOriginal,' ');
+    resto=_vozQuitarRelleno(resto);
+    if(resto) return {accion:'abrir_equipo',equipo:resto,temporada:temporada?temporada.texto:'',resumen:'Abrir la ficha de «'+resto+'»'};
+  }
+
+  // Por defecto: búsqueda/navegación de jugador (y, si no se encuentra
+  // ningún jugador, de equipo — ver _vozEjecutarAccion). Se quitan las
+  // muletillas más típicas de esta frase en concreto antes de pasarlo al
+  // buscador — sobre el texto YA NORMALIZADO (sin acentos/minúsculas,
+  // _normalizarBusqueda), para no tener que escribir a mano cada variante
+  // acentuada de cada muletilla en la expresión regular (p.ej.
+  // "estadísticas" con tilde).
+  const resto=_vozQuitarRelleno(norm.replace(/\b(quiero ver las estadisticas de|quiero ver a|quiero ver|ver las estadisticas de|las estadisticas de|estadisticas de|estadisticas|ficha de|llevame a|busca a|busca|ver a|jugador)\b/gi,' '));
+  if(!resto) return null;
+  return {accion:'buscar_jugador',nombre:resto,resumen:'Buscar jugador o equipo «'+resto+'»'};
+}
+
+// ── Reconoce, dentro de un fragmento de frase, una mención de temporada
+// — un año tipo "2024-25"/"2023/2024", o las formas relativas "la
+// temporada pasada/anterior" o "esta temporada/temporada actual" — y
+// devuelve tanto el texto reconocido (para _vozResolverTemporadaEquipo
+// más abajo) como el trozo original a quitar del resto de la frase (para
+// no dejar basura en el nombre de equipo ya extraído).
+function _vozExtraerFragmentoTemporada(texto){
+  const t=texto||'';
+  let m=t.match(/\b(la\s+)?temporada\s+(pasada|anterior)\b/i);
+  if(m) return {texto:m[2].toLowerCase(),fragmentoOriginal:m[0]};
+  m=t.match(/\b(esta\s+temporada|temporada\s+actual|en\s+curso)\b/i);
+  if(m) return {texto:'actual',fragmentoOriginal:m[0]};
+  m=t.match(/(temporada\s+)?(\d{4}\s*[\/\-]?\s*\d{2,4})/i);
+  if(m) return {texto:m[2],fragmentoOriginal:m[0]};
+  return null;
+}
+// Resuelve un fragmento de temporada (ya extraído con la función de
+// arriba) contra las temporadas REALES que tiene ese equipo (la actual +
+// las archivadas en _eFilasTemporada) — así "23-24" encuentra "2023-24"
+// aunque el formato dicho no coincida letra a letra, y "la pasada"
+// encuentra la inmediatamente anterior a la más reciente. Devuelve el
+// string "temp" tal cual está guardado, o null si no se reconoce
+// ninguna temporada de ese equipo con ese fragmento.
+function _vozResolverTemporadaEquipo(eq,fragmentoTexto){
+  const frag=_normalizarBusqueda(fragmentoTexto||'');
+  if(!frag) return null;
+  const filas=_eFilasTemporada(eq).filter(f=>f.temp);
+  if(!filas.length) return null;
+  const anio=f=>{const mm=(f.temp||'').match(/(\d{4})/);return mm?parseInt(mm[1],10):-1;};
+  const ordenadas=[...filas].sort((a,b)=>anio(b)-anio(a));
+  if(frag==='pasada'||frag==='anterior') return ordenadas[1]?ordenadas[1].temp:null;
+  if(frag==='actual') return (eq.temp||'').trim()||null;
+  const m=frag.match(/(\d{4})/);
+  if(!m) return null;
+  const candidata=filas.find(f=>(f.temp||'').includes(m[1]));
+  return candidata?candidata.temp:null;
+}
+
+// ── Puntúa cada equipo de eDB por cuántas palabras (normalizadas,
+// tolerando una errata leve) del texto buscado aparecen en su
+// nombre+liga — mismo patrón que _vozBuscarMejorJugador, y el mismo que
+// ya usaba renderDrawerClubes (línea ~5194) para el buscador rápido de
+// clubs del cajón lateral, solo que puntuado en vez de con _fuzzyMatch
+// directo, para poder elegir "el mejor" entre varios candidatos. Solo
+// mira equipos visibles para el usuario actual (misma comprobación que
+// usa renderEDB), tanto en la liga actual como en el histórico.
+function _vozBuscarMejorEquipo(texto){
+  const q=_normalizarBusqueda(texto||'');
+  if(!q) return null;
+  const palabrasQuery=q.split(/\s+/).filter(Boolean);
+  if(!palabrasQuery.length) return null;
+  let mejor=null,mejorPuntos=-1;
+  (eDB||[]).filter(e=>_eFilasTemporada(e).some(f=>usuarioPuedeVerLiga(f.liga))).forEach(e=>{
+    const combinado=_normalizarBusqueda([e.nom,e.liga].filter(Boolean).join(' '));
+    if(!combinado) return;
+    const palabrasCandidato=combinado.split(/\s+/).filter(Boolean);
+    let puntos=0;
+    palabrasQuery.forEach(pq=>{
+      if(palabrasCandidato.includes(pq)) puntos+=1;
+      else if(palabrasCandidato.some(pc=>_palabraParecida(pq,pc))) puntos+=0.6;
+    });
+    if(puntos>mejorPuntos||(puntos===mejorPuntos&&mejor&&combinado.length<_normalizarBusqueda([mejor.nom,mejor.liga].filter(Boolean).join(' ')).length)){
+      mejor=e; mejorPuntos=puntos;
+    }
+  });
+  return mejorPuntos>=1?mejor:null;
+}
+
+// Busca un jugador por dorsal (j.dor) + equipo — p.ej. "el 9 del Betis".
+// Exige coincidencia EXACTA de dorsal (no tiene sentido una tolerancia a
+// erratas en un número de 1-2 cifras); si hay varios jugadores con ese
+// mismo dorsal en equipos distintos, desempata por el nombre de club más
+// parecido al texto dicho (mismo patrón de puntuación por palabra que el
+// resto de buscadores de este módulo).
+function _vozBuscarJugadorPorDorsal(dorsal,equipoTexto){
+  const equipoQ=_normalizarBusqueda(equipoTexto||'');
+  if(!equipoQ) return null;
+  const candidatos=(jDB||[]).filter(j=>!j._bajaPlantilla&&String(j.dor||'').trim()===String(dorsal||'').trim());
+  if(!candidatos.length) return null;
+  if(candidatos.length===1) return candidatos[0];
+  const palabrasQuery=equipoQ.split(/\s+/).filter(Boolean);
+  let mejor=null,mejorPuntos=-1;
+  candidatos.forEach(j=>{
+    const palabrasClub=_normalizarBusqueda(j.club||'').split(/\s+/).filter(Boolean);
+    let puntos=0;
+    palabrasQuery.forEach(pq=>{ if(palabrasClub.includes(pq)) puntos+=1; else if(palabrasClub.some(pc=>_palabraParecida(pq,pc))) puntos+=0.6; });
+    if(puntos>mejorPuntos){ mejor=j; mejorPuntos=puntos; }
+  });
+  return mejor||candidatos[0];
+}
+
+// ── Antes de tratar una frase suelta como "búsqueda de jugador", hay que
+// comprobar que de verdad menciona el NOMBRE o APELLIDOS de alguien —
+// porque _vozBuscarMejorJugador (justo debajo) también puntúa por
+// posición y CLUB, así que una frase que solo dice el nombre de un
+// equipo (p.ej. "Gironense" a secas) "encontraría" por accidente a
+// cualquier jugador de ese club, cuando lo que se pidió en realidad es
+// la ficha del EQUIPO. Esta función solo mira nom+apellidos, para
+// decidir qué interpretación probar primero (ver _vozEjecutarAccion).
+function _vozAlgunaPalabraCoincideNombreJugador(texto){
+  const q=_normalizarBusqueda(texto||'');
+  if(!q) return false;
+  const palabrasQuery=q.split(/\s+/).filter(Boolean);
+  if(!palabrasQuery.length) return false;
+  return (jDB||[]).some(j=>{
+    if(j._bajaPlantilla) return false;
+    const palabrasNombre=_normalizarBusqueda([j.nom,j.ape].filter(Boolean).join(' ')).split(/\s+/).filter(Boolean);
+    if(!palabrasNombre.length) return false;
+    return palabrasQuery.some(pq=>palabrasNombre.includes(pq)||palabrasNombre.some(pn=>_palabraParecida(pq,pn)));
+  });
+}
+// ── Puntúa cada jugador de jDB por cuántas palabras (normalizadas,
+// tolerando una errata leve vía _palabraParecida) del texto buscado
+// aparecen en su nombre+apellidos+posición+club — así "Sergio Peredo,
+// delantero del Gironense" desempata solo con las palabras ya disponibles
+// en el modelo de datos (sin necesidad de un parser de equipo/posición
+// aparte): un homónimo en otro equipo o en otra posición puntúa menos.
+function _vozBuscarMejorJugador(texto){
+  const q=_normalizarBusqueda(texto||'');
+  if(!q) return null;
+  const palabrasQuery=q.split(/\s+/).filter(Boolean);
+  if(!palabrasQuery.length) return null;
+  let mejor=null,mejorPuntos=-1;
+  (jDB||[]).filter(j=>!j._bajaPlantilla).forEach(j=>{
+    const combinado=_normalizarBusqueda([j.nom,j.ape,j.pos,j.club].filter(Boolean).join(' '));
+    if(!combinado) return;
+    const palabrasCandidato=combinado.split(/\s+/).filter(Boolean);
+    // OJO: comparar por PALABRA COMPLETA (no "combinado.includes(pq)" sobre
+    // la cadena entera) — si no, una palabra de relleno corta como "de" o
+    // "del" "encontraría" una coincidencia falsa dentro de otra palabra
+    // más larga (p.ej. "de" está contenido dentro de "delantero"),
+    // inflando la puntuación de cualquier jugador con esa posición aunque
+    // la búsqueda no tenga nada que ver con él. _palabraParecida ya tiene
+    // su propio límite de 3+ letras para el atajo "una contiene a la
+    // otra", así que compararla PALABRA A PALABRA evita ese falso positivo.
+    let puntos=0;
+    palabrasQuery.forEach(pq=>{
+      if(palabrasCandidato.includes(pq)) puntos+=1;
+      else if(palabrasCandidato.some(pc=>_palabraParecida(pq,pc))) puntos+=0.6;
+    });
+    // Empate a puntos: gana el nombre combinado más corto (más específico,
+    // menos "ruido" que coincida de más).
+    if(puntos>mejorPuntos||(puntos===mejorPuntos&&mejor&&combinado.length<_normalizarBusqueda([mejor.nom,mejor.ape,mejor.pos,mejor.club].filter(Boolean).join(' ')).length)){
+      mejor=j; mejorPuntos=puntos;
+    }
+  });
+  // Exige al menos una palabra reconocida de verdad (no solo coincidencias
+  // flojas) para no "adivinar" un jugador con un texto que no pega nada.
+  return mejorPuntos>=1?mejor:null;
+}
+function _vozBuscarMejorProyectoVideo(texto){
+  const q=_normalizarBusqueda(texto||'');
+  if(!q) return null;
+  let mejor=null,mejorPuntos=-1;
+  (vDB||[]).forEach(p=>{
+    const nombre=_normalizarBusqueda(p.nombre||'');
+    if(!nombre) return;
+    let puntos=0;
+    if(nombre.includes(q)||q.includes(nombre)) puntos=2;
+    else{
+      const palabrasQuery=q.split(/\s+/).filter(Boolean);
+      const palabrasNombre=nombre.split(/\s+/).filter(Boolean);
+      palabrasQuery.forEach(pq=>{ if(palabrasNombre.some(pn=>_palabraParecida(pq,pn))) puntos+=0.6; });
+    }
+    if(puntos>mejorPuntos){ mejor=p; mejorPuntos=puntos; }
+  });
+  return mejorPuntos>=0.6?mejor:null;
+}
+
+// Quita el último corte de la lista del proyecto actual — pensado como
+// "deshacer" rápido justo después de crear un clip por voz (o a mano),
+// SIN el modal de confirmación de "🗑 Borrar" normal: es una acción de
+// corrección inmediata, pedir confirmación aquí sería ir en contra del
+// propio propósito de un "deshacer" rápido.
+function _vedDeshacerUltimoCorte(){
+  const proyecto=_vedProyectoActual();
+  if(!proyecto||!proyecto.cortes||!proyecto.cortes.length){ toast('No hay ningún clip que deshacer en este proyecto',true); return; }
+  const quitado=proyecto.cortes.pop();
+  saveVDB();
+  renderCortesList();
+  toast('↩️ Último clip deshecho ('+_vedFormatoTiempo(quitado.inicio)+' – '+_vedFormatoTiempo(quitado.fin)+(quitado.categoria?' — '+quitado.categoria:'')+')');
+}
+
+// Abre la ficha de un equipo por voz (editE ya hace navTo('equipo-ed')
+// internamente). Si se ha pedido una temporada, se intenta resolver
+// contra el histórico real del equipo: si es la actual no hace falta
+// avisar de nada (la ficha ya la muestra); si es una temporada antigua
+// se avisa con sus números (PJ/GF/GC) además de abrir igualmente la
+// ficha — la ficha editable solo puede mostrar la temporada en curso
+// (limitación ya existente de la app), pero la tabla de "Trayectoria"
+// de la propia ficha sí lista todas las temporadas archivadas.
+function _vozAbrirFichaEquipo(eq,temporadaTexto){
+  editE(eq.id);
+  if(!temporadaTexto) return;
+  const tempResuelta=_vozResolverTemporadaEquipo(eq,temporadaTexto);
+  if(!tempResuelta){ toast('No he encontrado la temporada «'+temporadaTexto+'» en el histórico de '+eq.nom,true); return; }
+  if(tempResuelta===(eq.temp||'').trim()) return; // es la actual: la ficha ya la muestra
+  const vista=_eVistaParaFiltro(eq,tempResuelta,'','');
+  const s=vista.stats||{};
+  toast('📅 '+eq.nom+' ('+tempResuelta+'): PJ '+(s.pj||0)+' · GF '+(s.gf||0)+' · GC '+(s.gc||0)+' — la ficha solo puede mostrar la temporada en curso ('+(eq.temp||'—')+'); el histórico completo está en la tabla "Trayectoria" de más abajo.');
+}
+
+// ── Ejecuta la acción ya interpretada (y ya confirmada / tras los ~2s sin
+// cancelar). Los 4 comandos del editor de vídeo (deshacer/marcar/cortar)
+// exigen que ya haya un proyecto de vídeo abierto — igual que ya exigían
+// sus botones equivalentes, no se añade ninguna restricción nueva que no
+// tuvieran ya esos mismos botones (crear/borrar cortes no está limitado a
+// administradores en esta app; se deja tal cual, por voz o a mano).
+function _vozEjecutarAccion(comando){
+  if(!comando) return;
+  // OJO: las vistas de esta app nunca se quitan del DOM, solo se ocultan
+  // (clase "on" en navTo) — así que comprobar solo
+  // `document.getElementById('ved-video')` daría un falso positivo en
+  // cuanto se hubiera abierto el editor una vez, aunque ahora se esté
+  // viendo "Jugadores". Hay que comprobar también `currentSection`.
+  const enEditorDeVideo=currentSection==='edicion-video-ed'&&!!_vedProyectoActual();
+  switch(comando.accion){
+    case 'deshacer_corte':
+      if(!enEditorDeVideo){ toast('Este comando solo funciona dentro del editor de vídeo — abre primero un partido',true); return; }
+      _vedDeshacerUltimoCorte();
+      return;
+    case 'marcar_inicio':
+      if(!enEditorDeVideo){ toast('Este comando solo funciona dentro del editor de vídeo — abre primero un partido',true); return; }
+      _vedMarcarInicio();
+      toast('⏱ Inicio marcado por voz');
+      return;
+    case 'marcar_fin':
+      if(!enEditorDeVideo){ toast('Este comando solo funciona dentro del editor de vídeo — abre primero un partido',true); return; }
+      _vedMarcarFin();
+      toast('⏱ Fin marcado por voz');
+      return;
+    case 'cortar':
+      if(!enEditorDeVideo){ toast('Este comando solo funciona dentro del editor de vídeo — abre primero un partido',true); return; }
+      _vedEtiquetarRapido(comando.categoria||'');
+      return;
+    case 'abrir_partido': {
+      const proyecto=_vozBuscarMejorProyectoVideo(comando.nombre);
+      if(!proyecto){ toast('No he encontrado ningún partido con ese nombre',true); return; }
+      abrirEditorVideo(proyecto.id);
+      return;
+    }
+    case 'buscar_jugador': {
+      // Por defecto se busca un jugador; pero si el texto NO menciona el
+      // nombre/apellidos de ningún jugador real (solo "encontraría" uno
+      // por casualidad vía su club o posición — ver
+      // _vozAlgunaPalabraCoincideNombreJugador), se prueba primero como
+      // nombre de EQUIPO: así "Gironense" a secas abre la ficha de ese
+      // equipo en vez de la de un jugador cualquiera de su plantilla, que
+      // es lo que de verdad se pidió. Si de verdad hay un nombre de
+      // jugador en la frase, ese sigue mandando (p.ej. "Sergio Peredo,
+      // delantero del Gironense" abre al jugador, no al equipo).
+      const mencionaNombre=_vozAlgunaPalabraCoincideNombreJugador(comando.nombre);
+      if(mencionaNombre){
+        const jugador=_vozBuscarMejorJugador(comando.nombre);
+        if(jugador){ editJ(jugador.id); return; }
+      }
+      const equipoFallback=_vozBuscarMejorEquipo(comando.nombre);
+      if(equipoFallback){ _vozAbrirFichaEquipo(equipoFallback,''); return; }
+      // Último recurso (ni nombre de jugador detectado ni equipo
+      // encontrado): se prueba igualmente la búsqueda de jugador
+      // completa (por club/posición) antes de rendirse del todo.
+      const jugadorUltimoRecurso=_vozBuscarMejorJugador(comando.nombre);
+      if(jugadorUltimoRecurso){ editJ(jugadorUltimoRecurso.id); return; }
+      toast('No he encontrado a ningún jugador ni equipo con ese nombre',true);
+      return;
+    }
+    case 'listar_plantilla': {
+      const equipo=_vozBuscarMejorEquipo(comando.equipo);
+      if(!equipo){ toast('No he encontrado ningún equipo con ese nombre',true); return; }
+      navTo('jugadores-db');
+      const q=document.getElementById('jdb-q'); if(q) q.value=equipo.nom;
+      ['jdb-filtro-equipo','jdb-filtro-cat','jdb-filtro-grupo','jdb-filtro-temp'].forEach(id=>{
+        const sel=document.getElementById(id); if(sel) sel.value='';
+      });
+      renderJDB();
+      return;
+    }
+    case 'jugador_por_dorsal': {
+      const jugador=_vozBuscarJugadorPorDorsal(comando.dorsal,comando.equipo);
+      if(!jugador){ toast('No he encontrado al dorsal '+comando.dorsal+' en «'+comando.equipo+'»',true); return; }
+      editJ(jugador.id);
+      return;
+    }
+    case 'abrir_equipo': {
+      const equipo=_vozBuscarMejorEquipo(comando.equipo);
+      if(!equipo){ toast('No he encontrado ningún equipo con ese nombre',true); return; }
+      _vozAbrirFichaEquipo(equipo,comando.temporada);
+      return;
+    }
+    case 'goles_equipo': {
+      const equipo=_vozBuscarMejorEquipo(comando.equipo);
+      if(!equipo){ toast('No he encontrado ningún equipo con ese nombre',true); return; }
+      let vista=equipo,avisoTemporada='';
+      if(comando.temporada){
+        const tempResuelta=_vozResolverTemporadaEquipo(equipo,comando.temporada);
+        if(!tempResuelta){ toast('No he encontrado la temporada «'+comando.temporada+'» en el histórico de '+equipo.nom,true); return; }
+        vista=_eVistaParaFiltro(equipo,tempResuelta,'','');
+        avisoTemporada=' ('+tempResuelta+')';
+      }
+      const gf=vista.stats?.gf||0,gc=vista.stats?.gc||0;
+      let msg='⚽ '+equipo.nom+avisoTemporada+': ';
+      if(comando.calificador==='favor') msg+=gf+' goles a favor';
+      else if(comando.calificador==='contra') msg+=gc+' goles en contra';
+      else msg+=gf+' a favor · '+gc+' en contra';
+      toast(msg);
+      editE(equipo.id);
+      return;
+    }
+    case 'alineacion_equipo': {
+      const equipo=_vozBuscarMejorEquipo(comando.equipo);
+      if(!equipo){ toast('No he encontrado ningún equipo con ese nombre',true); return; }
+      let tempResuelta=null,esTemporadaActual=true;
+      if(comando.temporada){
+        tempResuelta=_vozResolverTemporadaEquipo(equipo,comando.temporada);
+        if(!tempResuelta){ toast('No he encontrado la temporada «'+comando.temporada+'» en el histórico de '+equipo.nom,true); return; }
+        esTemporadaActual=(tempResuelta===(equipo.temp||'').trim());
+      }
+      if(!esTemporadaActual){
+        // El campograma visual solo puede mostrar la temporada en curso
+        // (misma limitación que _vozAbrirFichaEquipo) — se informa del
+        // dato disponible de esa temporada antigua sin fingir mostrarlo
+        // en el campograma, que seguiría pintando la temporada actual.
+        const vista={..._eVistaParaFiltro(equipo,tempResuelta,'',''),nom:equipo.nom};
+        const disponiblesHist=_campogramaJornadasDisponibles(vista);
+        if(!disponiblesHist.length) toast('No hay alineaciones guardadas de '+equipo.nom+' en '+tempResuelta,true);
+        else{
+          const ultima=disponiblesHist[disponiblesHist.length-1];
+          toast('📅 '+equipo.nom+' ('+tempResuelta+'): la última jornada con alineación es '+ultima.jornada+' — el campograma visual solo puede mostrar la temporada en curso ('+(equipo.temp||'—')+').',true);
+        }
+        editE(equipo.id);
+        return;
+      }
+      const disponibles=_campogramaJornadasDisponibles(equipo);
+      if(!disponibles.length){ toast('No hay ninguna alineación guardada todavía para '+equipo.nom,true); editE(equipo.id); return; }
+      let jornadaElegida=disponibles[disponibles.length-1].jornada;
+      if(comando.jornada){
+        const encontrada=disponibles.find(d=>_numeroJornada(d.jornada)===parseInt(comando.jornada,10));
+        if(encontrada) jornadaElegida=encontrada.jornada;
+        else toast('No encuentro la jornada '+comando.jornada+' de '+equipo.nom+' — muestro la más reciente',true);
+      }
+      editE(equipo.id);
+      edTabSwitch('e','campograma');
+      campogramaSeleccionarJornada(jornadaElegida);
+      return;
+    }
+  }
+}
+
+// ── Ciclo "escuchar → mostrar lo entendido → ejecutar salvo cancelación"
+let _vozRecognition=null;
+let _vozEscuchando=false;
+let _vozTimeoutConfirmacion=null;
+function _vozInicializar(){
+  const btn=document.getElementById('btn-voz');
+  if(btn) btn.style.display=_vozReconocimientoDisponible()?'':'none';
+}
+function _vozCrearRecognition(){
+  const Ctor=window.SpeechRecognition||window.webkitSpeechRecognition;
+  const r=new Ctor();
+  r.lang=VOZ_LANG;
+  r.continuous=false;
+  r.interimResults=true;
+  r.maxAlternatives=1;
+  r.onresult=(ev)=>{
+    let final='',parcial='';
+    for(let i=ev.resultIndex;i<ev.results.length;i++){
+      const texto=ev.results[i][0].transcript;
+      if(ev.results[i].isFinal) final+=texto; else parcial+=texto;
+    }
+    const spanParcial=document.getElementById('voz-transcripcion-parcial');
+    if(spanParcial) spanParcial.textContent=final||parcial;
+    if(final) _vozAlTerminarDeEscuchar(final);
+  };
+  r.onerror=()=>{ _vozOcultarEscuchando(); _vozEscuchando=false; _vozActualizarBotonEstado(); toast('No se ha podido escuchar el micrófono — inténtalo otra vez',true); };
+  r.onend=()=>{ _vozOcultarEscuchando(); _vozEscuchando=false; _vozActualizarBotonEstado(); };
+  return r;
+}
+function _vozActualizarBotonEstado(){
+  const btn=document.getElementById('btn-voz');
+  if(btn) btn.classList.toggle('voz-activo',_vozEscuchando);
+}
+function _vozMostrarEscuchando(){
+  const el=document.getElementById('voz-escuchando');
+  const span=document.getElementById('voz-transcripcion-parcial');
+  if(span) span.textContent='';
+  if(el) el.style.display='flex';
+}
+function _vozOcultarEscuchando(){
+  const el=document.getElementById('voz-escuchando');
+  if(el) el.style.display='none';
+}
+function _vozAlternarEscucha(){
+  if(!_vozReconocimientoDisponible()){ toast('Tu navegador no admite comandos de voz — prueba con Chrome o Safari en el móvil',true); return; }
+  if(_vozEscuchando){ try{ _vozRecognition&&_vozRecognition.stop(); }catch(e){} return; }
+  _vozCancelarAccionPendiente(); // si había una acción esperando confirmación, un nuevo comando la cancela
+  _vozRecognition=_vozCrearRecognition();
+  _vozEscuchando=true;
+  _vozActualizarBotonEstado();
+  _vozMostrarEscuchando();
+  try{ _vozRecognition.start(); }
+  catch(e){ _vozEscuchando=false; _vozActualizarBotonEstado(); _vozOcultarEscuchando(); toast('No se ha podido activar el micrófono (¿permiso denegado?)',true); }
+}
+function _vozAlTerminarDeEscuchar(textoFinal){
+  const comando=_vozInterpretarComando(textoFinal);
+  if(!comando){ toast('🎙️ No he entendido: «'+textoFinal+'»',true); return; }
+  _vozMostrarConfirmacion(comando,textoFinal);
+}
+function _vozMostrarConfirmacion(comando,textoOriginal){
+  _vozCancelarAccionPendiente();
+  const el=document.getElementById('voz-confirmacion');
+  const span=document.getElementById('voz-confirmacion-texto');
+  if(span) span.textContent='🎙️ He entendido: '+comando.resumen;
+  if(el) el.style.display='flex';
+  _vozTimeoutConfirmacion=setTimeout(()=>{
+    _vozTimeoutConfirmacion=null;
+    if(el) el.style.display='none';
+    _vozEjecutarAccion(comando);
+  },VOZ_VENTANA_CONFIRMACION_MS);
+}
+function _vozCancelarAccionPendiente(){
+  if(_vozTimeoutConfirmacion){ clearTimeout(_vozTimeoutConfirmacion); _vozTimeoutConfirmacion=null; }
+  const el=document.getElementById('voz-confirmacion');
+  if(el) el.style.display='none';
+}
+_vozInicializar();
 
 </script>
 
