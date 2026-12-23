@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title id="page-title">Scoutdrive</title>
-<meta name="app-version" content="2026-12-23-2">
+<meta name="app-version" content="2026-12-23-3">
 
 <!-- ── AUTO-ACTUALIZACIÓN — comprueba si hay una versión más reciente
      publicada (al abrir la app y cada vez que se vuelve a ella tras
@@ -2389,6 +2389,15 @@ body.solo-lectura .ed-panel-form {
       <button class="ved-tool-btn" data-tool="foco" onclick="_vedElegirHerramienta('foco')">💡 Foco</button>
       <button class="ved-tool-btn" data-tool="seguirJugador" onclick="_vedElegirHerramienta('seguirJugador')" title="Primero pulsa «🔍 Detectar jugadores» arriba. Con esta herramienta activa, toca a uno de los jugadores resaltados para que un foco lo siga automáticamente mientras dure este dibujo">🎯 Seguir jugador</button>
       <button class="ved-tool-btn" data-tool="seguimientoManual" onclick="_vedElegirHerramienta('seguimientoManual')" title="Arrastra en directo sobre un jugador mientras el vídeo avanza, para grabar su posición a mano, instante a instante (como el seguimiento manual de MetricaSport). Toca un jugador ya detectado (o un foco ya colocado) para corregir/afinar su seguimiento, o un hueco vacío para crear uno 100% manual nuevo, sin IA">✋ Seguimiento manual</button>
+      <span id="ved-velocidad-manual-wrap" style="display:none;align-items:center;gap:5px">
+        <span style="font-size:10.5px;color:var(--gris)" title="A qué velocidad se reproduce el vídeo MIENTRAS grabas arrastrando — más lento te da más tiempo real para colocar el marcador con precisión en cada instante, igual que al reproducir despacio en Metrica Sports">🐢 Velocidad</span>
+        <select id="ved-velocidad-manual-select" onchange="_vedCambiarVelocidadGrabacionManual(this.value)" style="font-size:11px">
+          <option value="1">1x (normal)</option>
+          <option value="0.5">0.5x</option>
+          <option value="0.25">0.25x</option>
+          <option value="0.1">0.1x (muy lento)</option>
+        </select>
+      </span>
       <button class="ved-tool-btn" data-tool="vision" onclick="_vedElegirHerramienta('vision')" title="Arrastra desde un jugador hacia donde mira, para marcar su campo de visión/exploración aproximado">👁️ Cono de visión</button>
       <button class="ved-tool-btn" data-tool="triangulo" onclick="_vedElegirHerramienta('triangulo')">△ Triángulo</button>
       <button class="ved-tool-btn" data-tool="enlace" onclick="_vedElegirHerramienta('enlace')">⛓️ Enlazar jugadores</button>
@@ -19897,8 +19906,14 @@ function _vedEmpezarGrabacionManual(corte,pistaId,nx,ny){
   if(!_vedDibActivo) return;
   _vedDibActivo.grabacionManual={corteId:corte.id,pistaId,ultimaPosNorm:{x:nx,y:ny},ultimoTGrabado:null,rafId:null};
   const video=document.getElementById('ved-video');
+  // El vídeo se reproduce a la velocidad elegida en "🐢 Velocidad" MIENTRAS
+  // dura esta grabación — más despacio da más tiempo real por instante
+  // para arrastrar el marcador con precisión (se restaura a 1x al parar,
+  // ver _vedDetenerGrabacionManual, para no afectar a la reproducción
+  // normal fuera de este modo).
+  if(video) video.playbackRate=_vedVelocidadGrabacionManual();
   if(video&&video.paused) video.play().catch(()=>{});
-  toast('🔴 Grabando seguimiento manual — arrastra sobre el jugador; suelta para terminar');
+  toast('🔴 Grabando seguimiento manual a '+_vedVelocidadGrabacionManual()+'x — arrastra sobre el jugador; suelta para terminar');
   _vedBucleGrabacionManual();
 }
 function _vedBucleGrabacionManual(){
@@ -19933,6 +19948,12 @@ function _vedDetenerGrabacionManual(){
   const g=_vedDibActivo.grabacionManual;
   if(g.rafId) cancelAnimationFrame(g.rafId);
   _vedDibActivo.grabacionManual=null;
+  // Siempre se restaura la velocidad normal al terminar de grabar (se
+  // suelte el dedo, se llegue al final del corte, se cambie de
+  // herramienta o se salga del modo dibujo — todos pasan por aquí) para
+  // que la cámara lenta nunca se quede "pegada" fuera de este modo.
+  const video=document.getElementById('ved-video');
+  if(video) video.playbackRate=1;
   saveVDB();
   _vedActualizarEstadoDeteccion();
   toast('✅ Seguimiento manual guardado');
@@ -19994,6 +20015,11 @@ function _vedAbrirDibujo(corteId){
   // herramienta por defecto al abrir es "flecha", así que el lienzo debe
   // volver a bloquear el scroll táctil como cualquier herramienta de dibujo.
   canvas.style.touchAction='';
+  // Mismo motivo: por si una sesión anterior se quedó grabando "✋
+  // Seguimiento manual" en cámara lenta y, por lo que sea, no llegó a
+  // pasar por _vedDetenerGrabacionManual (p.ej. un cierre brusco) — el
+  // vídeo debe volver a reproducirse a velocidad normal al abrir.
+  video.playbackRate=1;
   canvas.onpointerdown=_vedPointerDown;
   canvas.onpointermove=_vedPointerMove;
   canvas.onpointerup=_vedPointerUp;
@@ -20023,10 +20049,41 @@ function _vedElegirHerramienta(t){
   // que gane siempre, sin pelearse con la especificidad de .ved-canvas.
   const canvasEl=document.getElementById('ved-canvas');
   if(canvasEl) canvasEl.style.touchAction=(t==='ninguna')?'pan-y':'';
+  // El selector de "🐢 Velocidad" (a qué ritmo se reproduce el vídeo
+  // MIENTRAS se graba arrastrando) solo tiene sentido con esta
+  // herramienta activa — el resto de herramientas no lo tocan para nada.
+  const velocidadWrap=document.getElementById('ved-velocidad-manual-wrap');
+  if(velocidadWrap){
+    velocidadWrap.style.display=(t==='seguimientoManual')?'flex':'none';
+    if(t==='seguimientoManual') document.getElementById('ved-velocidad-manual-select').value=String(_vedVelocidadGrabacionManual());
+  }
   // Cambiar de herramienta deselecciona cualquier forma que se estuviera
   // editando con "🖱️ Editar forma".
   _vedSeleccionarForma(null);
   _vedRedibujarOverlayTrabajo();
+}
+// ── Velocidad de reproducción MIENTRAS se graba "✋ Seguimiento manual"
+// (ver _vedEmpezarGrabacionManual) — el vídeo va más despacio para dar
+// más tiempo REAL por cada instante del vídeo a la hora de arrastrar el
+// marcador con precisión, igual que reproducir "despacio" en Metrica
+// Sports Nexus. Se guarda en localStorage (preferencia del dispositivo/
+// navegador, no del proyecto) para no tener que elegirla cada vez.
+const VED_VELOCIDAD_MANUAL_KEY='scout_velocidad_seguimiento_manual_v1';
+function _vedVelocidadGrabacionManual(){
+  const v=parseFloat(localStorage.getItem(VED_VELOCIDAD_MANUAL_KEY));
+  return (isFinite(v)&&v>0)?v:0.25; // 0.25x por defecto — suficiente margen sin elegir nada
+}
+function _vedCambiarVelocidadGrabacionManual(v){
+  const num=parseFloat(v);
+  if(!isFinite(num)||num<=0) return;
+  localStorage.setItem(VED_VELOCIDAD_MANUAL_KEY,String(num));
+  // Si hay una grabación en marcha ahora mismo, el cambio se aplica
+  // también AL VUELO — no hace falta soltar y volver a tocar para que
+  // surta efecto.
+  if(_vedDibActivo&&_vedDibActivo.grabacionManual){
+    const video=document.getElementById('ved-video');
+    if(video) video.playbackRate=num;
+  }
 }
 function _vedElegirColor(c,el){
   if(!_vedDibActivo) return;
