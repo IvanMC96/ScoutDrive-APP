@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title id="page-title">Scoutdrive</title>
-<meta name="app-version" content="2026-12-23-3">
+<meta name="app-version" content="2026-12-23-4">
 
 <!-- ── AUTO-ACTUALIZACIÓN — comprueba si hay una versión más reciente
      publicada (al abrir la app y cada vez que se vuelve a ella tras
@@ -977,6 +977,17 @@ body.ad-banner-activo .partidos-wrap{padding-bottom:64px;}
    empuja la sección "🎬 Vídeos de los goles" muy abajo en la página (cada
    liga, además, se puede plegar tocando su título; ver renderGolesView). */
 #goles-tabla-wrap{max-height:480px;overflow-y:auto;border-radius:10px;}
+/* ⚡ Etiquetado rápido ("Coding Pad" estilo Metrica/Once Sport) — ver el
+   botón "⏱ Marcar inicio/fin" de siempre, esto es la vía rápida junto a
+   él: plegable igual que los grupos de "🥅 Goles" de arriba. */
+.ved-etq-rapido{margin-top:8px;border:1px solid var(--border);border-radius:10px;overflow:hidden;}
+.ved-etq-rapido-hdr{padding:8px 12px;background:var(--bg3);font-size:12px;font-weight:800;
+  color:var(--blanco);cursor:pointer;user-select:none;display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.ved-etq-rapido-hdr:hover{background:var(--bg4,#2a2f3a);}
+.ved-etq-rapido-body{padding:10px 12px;}
+.ved-etq-rapido-grupo{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:7px;}
+.ved-etq-rapido-grupo-tit{font-size:10.5px;font-weight:700;min-width:140px;}
+.ved-etq-rapido-btn{border-width:1.5px;}
 
 /* Galería clips mejorada */
 .eclips-section{padding:14px 16px;border-bottom:1px solid var(--border);overflow:hidden;}
@@ -2366,6 +2377,64 @@ body.solo-lectura .ed-panel-form {
       <button class="btn b-ghost b-sm" onclick="_vedCapturarFotograma()" title="Descarga una imagen (PNG) del fotograma actual con los dibujos que se vean en este instante">📸 Capturar fotograma</button>
     </div>
     <p style="font-size:9.5px;color:var(--gris);margin:-4px 0 8px" title="Espacio: play/pausa · ←/→: ±5s · I/O: marcar inicio/fin · Doble toque sobre el vídeo: marca inicio y, con otro doble toque, el fin · Mientras dibujas: 1-9 y 0 eligen herramienta, T/R/J Texto/Regla/Jugador, E Editar forma, S Seguir jugador (tras detectar), M Seguimiento manual (arrastra en directo), N Ninguna (no dibuja y deja hacer scroll), P Pausa editada (congela el vídeo unos segundos ahí para dibujar encima, también en el vídeo exportado), Supr borra la forma seleccionada · Mantén pulsada una forma para borrarla">⌨️ Atajos: Espacio play/pausa · ←/→ ±5s · I/O marca inicio/fin · 📱 doble toque en el vídeo marca inicio/fin · (dibujando) 1-9/0 herramienta · T/R/J Texto/Regla/Jugador · E Editar · S Seguir jugador · M Seguimiento manual · N Ninguna · P Pausa editada · Supr borra · mantener pulsado borra</p>
+
+    <!-- ⚡ Etiquetado rápido (al estilo "Coding Pad" de Metrica/Once Sport):
+         un botón por categoría que, mientras ves el vídeo, crea un corte YA
+         MISMO con una ventana de tiempo alrededor del instante en que
+         pulsas — mucho más rápido que marcar inicio/fin y elegir categoría
+         a mano para cada clip. Plegable (recuerda el estado) para no
+         ocupar sitio cuando no se está usando. -->
+    <div class="ved-etq-rapido" id="ved-etq-rapido-wrap">
+      <div class="ved-etq-rapido-hdr" onclick="_vedToggleEtiquetadoRapido()">
+        <span id="ved-etq-rapido-flecha">▶</span> ⚡ Etiquetado rápido
+        <span style="font-weight:400;color:var(--gris2);font-size:9.5px">— toca una categoría para crear un clip ya mismo en este instante</span>
+      </div>
+      <div class="ved-etq-rapido-body" id="ved-etq-rapido-body" style="display:none">
+        <div class="ved-form-row" style="gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+          <span style="font-size:10.5px;color:var(--gris)">⏱ Ventana del clip:</span>
+          <input type="number" id="ved-etq-pre" min="0" step="0.5" style="width:55px" onchange="_vedGuardarVentanaEtiquetadoRapido()" title="Segundos ANTES del instante en que pulsas el botón">
+          <span style="font-size:10.5px;color:var(--gris)">s antes</span>
+          <input type="number" id="ved-etq-post" min="0" step="0.5" style="width:55px" onchange="_vedGuardarVentanaEtiquetadoRapido()" title="Segundos DESPUÉS del instante en que pulsas el botón">
+          <span style="font-size:10.5px;color:var(--gris)">s después</span>
+        </div>
+        <div class="ved-etq-rapido-grupo">
+          <span class="ved-etq-rapido-grupo-tit" style="color:#3fb950">🟢 Fase ofensiva</span>
+          <button class="btn b-sm ved-etq-rapido-btn" style="border-color:#3fb950" onclick="_vedEtiquetarRapido('Ataque organizado')">Ataque organizado</button>
+          <button class="btn b-sm ved-etq-rapido-btn" style="border-color:#3fb950" onclick="_vedEtiquetarRapido('Salida de balón')">Salida de balón</button>
+          <button class="btn b-sm ved-etq-rapido-btn" style="border-color:#3fb950" onclick="_vedEtiquetarRapido('Posesión / circulación')">Posesión / circulación</button>
+          <button class="btn b-sm ved-etq-rapido-btn" style="border-color:#3fb950" onclick="_vedEtiquetarRapido('Ocupación de área')">Ocupación de área</button>
+        </div>
+        <div class="ved-etq-rapido-grupo">
+          <span class="ved-etq-rapido-grupo-tit" style="color:#e3b341">🟠 Transición ofensiva</span>
+          <button class="btn b-sm ved-etq-rapido-btn" style="border-color:#e3b341" onclick="_vedEtiquetarRapido('Transición ofensiva')">Transición ofensiva</button>
+          <button class="btn b-sm ved-etq-rapido-btn" style="border-color:#e3b341" onclick="_vedEtiquetarRapido('Contraataque')">Contraataque</button>
+        </div>
+        <div class="ved-etq-rapido-grupo">
+          <span class="ved-etq-rapido-grupo-tit" style="color:#f85149">🔴 Fase defensiva</span>
+          <button class="btn b-sm ved-etq-rapido-btn" style="border-color:#f85149" onclick="_vedEtiquetarRapido('Repliegue defensivo')">Repliegue defensivo</button>
+          <button class="btn b-sm ved-etq-rapido-btn" style="border-color:#f85149" onclick="_vedEtiquetarRapido('Defensa organizada')">Defensa organizada</button>
+          <button class="btn b-sm ved-etq-rapido-btn" style="border-color:#f85149" onclick="_vedEtiquetarRapido('Presión alta')">Presión alta</button>
+          <button class="btn b-sm ved-etq-rapido-btn" style="border-color:#f85149" onclick="_vedEtiquetarRapido('Defensa de área')">Defensa de área</button>
+        </div>
+        <div class="ved-etq-rapido-grupo">
+          <span class="ved-etq-rapido-grupo-tit" style="color:#a371f7">🟣 Transición defensiva</span>
+          <button class="btn b-sm ved-etq-rapido-btn" style="border-color:#a371f7" onclick="_vedEtiquetarRapido('Transición defensiva')">Transición defensiva</button>
+          <button class="btn b-sm ved-etq-rapido-btn" style="border-color:#a371f7" onclick="_vedEtiquetarRapido('Contrapressing')">Contrapressing</button>
+        </div>
+        <div class="ved-etq-rapido-grupo">
+          <span class="ved-etq-rapido-grupo-tit" style="color:#39d3f0">🔵 Balón parado</span>
+          <button class="btn b-sm ved-etq-rapido-btn" style="border-color:#39d3f0" onclick="_vedEtiquetarRapido('Saque de banda')">Saque de banda</button>
+          <button class="btn b-sm ved-etq-rapido-btn" style="border-color:#39d3f0" onclick="_vedEtiquetarRapido('Córner')">Córner</button>
+          <button class="btn b-sm ved-etq-rapido-btn" style="border-color:#39d3f0" onclick="_vedEtiquetarRapido('Falta')">Falta</button>
+          <button class="btn b-sm ved-etq-rapido-btn" style="border-color:#39d3f0" onclick="_vedEtiquetarRapido('Saque de puerta')">Saque de puerta</button>
+          <button class="btn b-sm ved-etq-rapido-btn" style="border-color:#39d3f0" onclick="_vedEtiquetarRapido('Penalti')">Penalti</button>
+        </div>
+        <div class="ved-etq-rapido-grupo">
+          <span class="ved-etq-rapido-grupo-tit" style="color:#8b949e">⚪ Otros</span>
+          <button class="btn b-sm ved-etq-rapido-btn" style="border-color:#8b949e" onclick="_vedEtiquetarRapido('Otra')">Otra</button>
+        </div>
+      </div>
+    </div>
     </div><!-- /ved-ed-col-video -->
 
     <div class="ved-ed-col-herramientas">
@@ -18490,6 +18559,7 @@ async function abrirEditorVideo(id){
   };
   window.addEventListener('resize',_vedRedibujarOverlay);
   _vedAplicarColumnaCortesPlegada();
+  _vedAplicarEtiquetadoRapidoUI();
   renderCortesList();
 }
 
@@ -18614,6 +18684,75 @@ function _vedDobleToqueMarcar(){
     _vedMarcarFin();
     toast('⏱ Fin marcado (doble toque) — pulsa "✂️ Crear corte" para guardarlo');
   }
+}
+// ── ⚡ ETIQUETADO RÁPIDO ("Coding Pad", al estilo Metrica Sports/Once
+// Sport): un botón por categoría que, mientras se ve el vídeo, crea un
+// corte YA MISMO con una ventana de tiempo alrededor del instante en que
+// se pulsa, en vez de tener que marcar inicio/fin y elegir categoría a
+// mano cada vez. No toca para nada el flujo manual de "⏱ Marcar inicio/
+// fin" de siempre (_vedMarcaInicio/_vedMarcaFin siguen funcionando igual,
+// independientes de esto) — son dos caminos distintos al mismo sitio. ──
+const VED_ETQ_RAPIDO_PLEGADO_KEY='scout_etq_rapido_plegado_v1';
+const VED_ETQ_RAPIDO_VENTANA_KEY='scout_etq_rapido_ventana_v1'; // {pre,post}, preferencia de dispositivo
+function _vedVentanaEtiquetadoRapido(){
+  try{
+    const g=JSON.parse(localStorage.getItem(VED_ETQ_RAPIDO_VENTANA_KEY)||'null');
+    if(g&&isFinite(g.pre)&&isFinite(g.post)&&g.pre>=0&&g.post>=0) return g;
+  }catch(e){}
+  return {pre:5,post:2}; // por defecto: -5s/+2s, el recomendado para no perderse la jugada previa al evento
+}
+// Aplica el estado guardado (plegado/desplegado y la ventana) a los
+// controles al abrir el editor — se llama desde abrirEditorVideo, igual
+// que _vedAplicarColumnaCortesPlegada.
+function _vedAplicarEtiquetadoRapidoUI(){
+  const plegado=localStorage.getItem(VED_ETQ_RAPIDO_PLEGADO_KEY)!=='no'; // plegado por defecto la primera vez
+  document.getElementById('ved-etq-rapido-body').style.display=plegado?'none':'block';
+  document.getElementById('ved-etq-rapido-flecha').textContent=plegado?'▶':'▼';
+  const ventana=_vedVentanaEtiquetadoRapido();
+  document.getElementById('ved-etq-pre').value=ventana.pre;
+  document.getElementById('ved-etq-post').value=ventana.post;
+}
+function _vedToggleEtiquetadoRapido(){
+  const body=document.getElementById('ved-etq-rapido-body');
+  const plegarAhora=body.style.display!=='none';
+  body.style.display=plegarAhora?'none':'block';
+  document.getElementById('ved-etq-rapido-flecha').textContent=plegarAhora?'▶':'▼';
+  localStorage.setItem(VED_ETQ_RAPIDO_PLEGADO_KEY,plegarAhora?'si':'no');
+}
+function _vedGuardarVentanaEtiquetadoRapido(){
+  const pre=Math.max(0,parseFloat(document.getElementById('ved-etq-pre').value)||0);
+  const post=Math.max(0,parseFloat(document.getElementById('ved-etq-post').value)||0);
+  document.getElementById('ved-etq-pre').value=pre;
+  document.getElementById('ved-etq-post').value=post;
+  localStorage.setItem(VED_ETQ_RAPIDO_VENTANA_KEY,JSON.stringify({pre,post}));
+}
+// El botón de una categoría concreta: crea el corte directamente, sin
+// pasar por el formulario de abajo (aunque SÍ queda archivado en su
+// carpeta de fase correspondiente, exactamente igual que cualquier otro
+// corte — _vedGrupoDeCategoria no distingue cómo se creó). Etiqueta libre
+// y resultado se dejan vacíos (editable después, como con cualquier
+// corte, con "✎ Renombrar").
+function _vedEtiquetarRapido(categoria){
+  const proyecto=_vedProyectoActual(); if(!proyecto) return;
+  const video=document.getElementById('ved-video');
+  if(!video||!isFinite(video.duration)||!video.duration){ toast('Todavía no se ha cargado el vídeo',true); return; }
+  const ahora=video.currentTime;
+  const ventana=_vedVentanaEtiquetadoRapido();
+  let inicio=Math.max(0,ahora-ventana.pre);
+  let fin=Math.min(video.duration,ahora+ventana.post);
+  if(fin-inicio<0.3){
+    // Ventana casi nula (p.ej. pulsado justo en el segundo 0 de un vídeo
+    // muy corto, con "post" también muy pequeño) — en vez de rechazarlo
+    // sin más, se intenta alargar el final todo lo que se pueda antes de
+    // rendirse, para que un vídeo corto no deje la función inutilizable.
+    fin=Math.min(video.duration,inicio+0.3);
+    if(fin-inicio<0.3){ toast('El vídeo es demasiado corto para esta ventana de tiempo',true); return; }
+  }
+  if(!proyecto.cortes) proyecto.cortes=[];
+  proyecto.cortes.push({id:_vedId('corte'),inicio,fin,categoria,etiqueta:'',resultado:'',dibujos:[]});
+  saveVDB();
+  renderCortesList();
+  toast('⚡ «'+categoria+'» — clip creado ('+_vedFormatoTiempo(inicio)+' – '+_vedFormatoTiempo(fin)+')');
 }
 function _vedCrearCorte(){
   const proyecto=_vedProyectoActual(); if(!proyecto) return;
@@ -19016,11 +19155,19 @@ function _vedCentroPistaEn(pistas,pistaId,tRel){
 // existe (se borró el corte.tracking, por ejemplo) cae de vuelta a los
 // cx/cy fijos que ya tuviera guardados el propio foco, para no desaparecer.
 function _vedResolverForma(d,tRel,pistas){
-  if(d&&d.tipo==='foco'&&d.pistaId){
+  if(d&&d.pistaId&&(d.tipo==='foco'||d.tipo==='texto'||d.tipo==='jugador')){
     const trel=(tRel!=null)?tRel:_vedTRelCorteEnfocado();
     const ps=pistas||_vedPistasCorteEnfocado();
     const centro=_vedCentroPistaEn(ps,d.pistaId,trel);
-    if(centro) return Object.assign({},d,{cx:centro.x,cy:centro.y});
+    if(centro){
+      // "foco" guarda su posición en cx/cy; "texto"/"jugador" (el nuevo
+      // "text tracking" al estilo Once Sport) la guardan en x/y, como
+      // cualquier otro texto/marcador fijo — cada uno con el campo que ya
+      // usaba antes de poder seguir a un jugador, para no romper nada de
+      // lo que ya sabía dibujar/mover/redimensionar cada tipo.
+      if(d.tipo==='foco') return Object.assign({},d,{cx:centro.x,cy:centro.y});
+      return Object.assign({},d,{x:centro.x,y:centro.y});
+    }
   }
   return d;
 }
@@ -19979,6 +20126,26 @@ function _vedPistaEnPunto(pistas,tRel,px,py,box){
   });
   return mejor;
 }
+// Helper compartido por "🔤 Texto" y "🔢 Jugador": ¿hay un jugador YA
+// detectado/con seguimiento bajo el punto (px,py) tocado, en el instante
+// actual del corte que se está dibujando? A diferencia de
+// _vedPistaEnPunto (que exige tracking y avisa con un toast si no lo
+// hay, porque "🎯 Seguir jugador" no tiene sentido sin eso), aquí la
+// detección es puramente opcional — sin tracking, o si no se toca cerca
+// de nadie, simplemente no engancha nada y la forma se coloca fija como
+// siempre. Devuelve {pista,centro} o null.
+function _vedPistaDetectadaEnPunto(px,py,box){
+  const corte=_vedCorteActivaDibujo();
+  const pistas=(corte&&corte.tracking&&corte.tracking.pistas)||[];
+  if(!pistas.length) return null;
+  const video=document.getElementById('ved-video');
+  const tRel=video.currentTime-corte.inicio;
+  const pista=_vedPistaEnPunto(pistas,tRel,px,py,box);
+  if(!pista) return null;
+  const centro=_vedCentroPistaEn(pistas,pista.id,tRel);
+  if(!centro) return null;
+  return {pista,centro};
+}
 
 // ── MODO DIBUJO ────────────────────────────────────────────────────
 function _vedAbrirDibujo(corteId){
@@ -20228,9 +20395,16 @@ function _vedPointerDown(ev){
   if(_vedDibActivo.herramienta==='texto'){
     const texto=prompt('Texto a mostrar sobre el vídeo:');
     if(texto && texto.trim()){
-      const forma={id:_vedId('d'),tipo:'texto',x:nx,y:ny,texto:texto.trim(),color:_vedDibActivo.color,t:_vedDibActivo.tiempoT0||0,dur:_vedDibActivo.tiempoDur===undefined?null:_vedDibActivo.tiempoDur};
+      // Igual que "🎯 Seguir jugador": tocar sobre un jugador YA detectado
+      // (o con seguimiento manual) engancha el texto a él en vez de
+      // dejarlo fijo — así puedes poner un nombre/nota que se mueva solo
+      // con el jugador, al estilo "text tracking" de Once Sport.
+      const pistaTocada=_vedPistaDetectadaEnPunto(px,py,box);
+      const forma={id:_vedId('d'),tipo:'texto',x:pistaTocada?pistaTocada.centro.x:nx,y:pistaTocada?pistaTocada.centro.y:ny,texto:texto.trim(),color:_vedDibActivo.color,t:_vedDibActivo.tiempoT0||0,dur:_vedDibActivo.tiempoDur===undefined?null:_vedDibActivo.tiempoDur};
+      if(pistaTocada) forma.pistaId=pistaTocada.pista.id;
       _vedDibActivo.trabajo.push(forma);
       _vedTerminarFormaRecienCreada(forma);
+      if(pistaTocada) toast('🔤 Texto siguiendo a este jugador — se moverá solo mientras dure este dibujo');
     }
     return;
   }
@@ -20241,9 +20415,14 @@ function _vedPointerDown(ev){
   if(_vedDibActivo.herramienta==='jugador'){
     const numero=prompt('Número de dorsal del jugador:');
     if(numero!==null && numero.trim()!==''){
-      const forma={id:_vedId('d'),tipo:'jugador',x:nx,y:ny,numero:numero.trim().slice(0,3),color:_vedDibActivo.color,t:_vedDibActivo.tiempoT0||0,dur:_vedDibActivo.tiempoDur===undefined?null:_vedDibActivo.tiempoDur};
+      // Mismo enganche que en "texto" (ver comentario de arriba): tocar un
+      // jugador ya detectado hace que el marcador numerado lo siga solo.
+      const pistaTocada=_vedPistaDetectadaEnPunto(px,py,box);
+      const forma={id:_vedId('d'),tipo:'jugador',x:pistaTocada?pistaTocada.centro.x:nx,y:pistaTocada?pistaTocada.centro.y:ny,numero:numero.trim().slice(0,3),color:_vedDibActivo.color,t:_vedDibActivo.tiempoT0||0,dur:_vedDibActivo.tiempoDur===undefined?null:_vedDibActivo.tiempoDur};
+      if(pistaTocada) forma.pistaId=pistaTocada.pista.id;
       _vedDibActivo.trabajo.push(forma);
       _vedTerminarFormaRecienCreada(forma);
+      if(pistaTocada) toast('🔢 Marcador siguiendo a este jugador — se moverá solo mientras dure este dibujo');
     }
     return;
   }
@@ -20447,8 +20626,8 @@ function _vedPuntosClaveForma(d){
   }
   if(d.tipo==='triangulo') return [{x:d.x1,y:d.y1},{x:d.x2,y:d.y2},{x:d.x3,y:d.y3}];
   if(d.tipo==='enlace'||d.tipo==='areaFormacion') return d.puntos||[];
-  if(d.tipo==='texto'){ const e=d.escala||1; return [{x:d.x,y:d.y},{x:d.x+0.1*e,y:d.y+0.05*e}]; }
-  if(d.tipo==='jugador'||d.tipo==='pausa'){ const e=d.escala||1; return [{x:d.x-0.03*e,y:d.y-0.03*e},{x:d.x+0.03*e,y:d.y+0.03*e}]; }
+  if(d.tipo==='texto'){ const r=_vedResolverForma(d); const e=d.escala||1; return [{x:r.x,y:r.y},{x:r.x+0.1*e,y:r.y+0.05*e}]; }
+  if(d.tipo==='jugador'||d.tipo==='pausa'){ const r=_vedResolverForma(d); const e=d.escala||1; return [{x:r.x-0.03*e,y:r.y-0.03*e},{x:r.x+0.03*e,y:r.y+0.03*e}]; }
   return [{x:d.x1,y:d.y1},{x:d.x2,y:d.y2}]; // linea/flecha/flechaCurva/trayectoria/regla/vision
 }
 // ── TIRADORES DE TAMAÑO — arrastrar para redimensionar una forma ya
@@ -20468,9 +20647,10 @@ function _vedPuntosTiradorForma(d){
   if(d.tipo==='triangulo') return [{x:d.x3,y:d.y3}];
   if(d.tipo==='enlace'||d.tipo==='areaFormacion') return (d.puntos||[]).map(p=>({x:p.x,y:p.y}));
   if(d.tipo==='texto'||d.tipo==='jugador'||d.tipo==='pausa'){
+    const r=_vedResolverForma(d);
     const escala=d.escala||1;
     const dist=(d.tipo==='texto'?0.045:0.03)*escala;
-    return [{x:d.x+dist,y:d.y+dist}];
+    return [{x:r.x+dist,y:r.y+dist}];
   }
   return [{x:d.x2,y:d.y2}]; // linea/flecha/flechaCurva/trayectoria/regla/vision: el propio final
 }
@@ -20504,8 +20684,9 @@ function _vedAplicarResize(d,indice,nx,ny){
     const p=(d.puntos||[])[indice]; if(p){ p.x=nx; p.y=ny; } return;
   }
   if(d.tipo==='texto'||d.tipo==='jugador'||d.tipo==='pausa'){
+    const r=_vedResolverForma(d); // si sigue a un jugador, se mide desde su posición ACTUAL (ver comentario análogo en "foco" más arriba)
     const base=(d.tipo==='texto'?0.045:0.03);
-    const dist=Math.hypot(nx-d.x,ny-d.y);
+    const dist=Math.hypot(nx-r.x,ny-r.y);
     d.escala=Math.min(4,Math.max(0.4,dist/(base*Math.SQRT2)));
     return;
   }
@@ -20530,8 +20711,15 @@ function _vedTrasladarForma(d,dx,dy){
   }
   if(d.tipo==='triangulo'){ d.x1+=dx;d.y1+=dy;d.x2+=dx;d.y2+=dy;d.x3+=dx;d.y3+=dy; return; }
   if(d.tipo==='enlace'||d.tipo==='areaFormacion'){ (d.puntos||[]).forEach(p=>{p.x+=dx;p.y+=dy;}); return; }
-  if(d.tipo==='texto'){ d.x+=dx; d.y+=dy; return; }
-  if(d.tipo==='jugador'){ d.x+=dx; d.y+=dy; return; }
+  if(d.tipo==='texto'||d.tipo==='jugador'){
+    if(d.pistaId){
+      // Mismo "desenganche al mover a mano" que el foco (ver más arriba).
+      const r=_vedResolverForma(d);
+      d.x=r.x; d.y=r.y; d.pistaId=null;
+      toast('📍 Este '+(d.tipo==='texto'?'texto':'marcador')+' ya no sigue al jugador automáticamente (lo has movido a mano)');
+    }
+    d.x+=dx; d.y+=dy; return;
+  }
   if(d.tipo==='pausa'){ d.x+=dx; d.y+=dy; return; }
   d.x1+=dx; d.y1+=dy; d.x2+=dx; d.y2+=dy; // linea/flecha/flechaCurva/trayectoria/regla/vision
 }
@@ -20603,13 +20791,18 @@ function _vedBuscarFormaEnPunto(px,py,box){
       const dentroDelArea=d.tipo==='areaFormacion' && pts.length>=3 && _vedPuntoEnPoligono(px,py,pts);
       if(cerca||dentroDelArea) return d;
     }else if(d.tipo==='texto'){
+      // Si este texto sigue a un jugador (pistaId), la posición "real" en
+      // este instante la da _vedResolverForma, no el x/y guardado (que es
+      // solo dónde se creó la primera vez) — igual que ya hacía "foco".
+      const rf=_vedResolverForma(d);
       const tamFuente=Math.max(13,Math.round(box.dw*0.03*(d.escala||1)));
       const ancho=(d.texto||'').length*tamFuente*0.55;
-      const tx=X(d.x),ty=Y(d.y);
+      const tx=X(rf.x),ty=Y(rf.y);
       if(px>=tx-4-tol&&px<=tx+ancho+4+tol&&py>=ty-2-tol&&py<=ty+tamFuente+8+tol) return d;
     }else if(d.tipo==='jugador'){
+      const rf=_vedResolverForma(d);
       const r=Math.max(11,box.dw*0.024*(d.escala||1));
-      if(Math.hypot(px-X(d.x),py-Y(d.y))<=r+tol) return d;
+      if(Math.hypot(px-X(rf.x),py-Y(rf.y))<=r+tol) return d;
     }else if(d.tipo==='pausa'){
       const r=Math.max(13,box.dw*0.026*(d.escala||1));
       if(Math.hypot(px-X(d.x),py-Y(d.y))<=r+tol) return d;
@@ -20655,7 +20848,7 @@ function _vedSeleccionarForma(forma){
   if(wrapTexto) wrapTexto.style.display=forma.tipo==='texto'?'flex':'none';
   if(wrapNumero) wrapNumero.style.display=forma.tipo==='jugador'?'flex':'none';
   if(wrapPausa) wrapPausa.style.display=forma.tipo==='pausa'?'flex':'none';
-  if(wrapPista) wrapPista.style.display=(forma.tipo==='foco'&&forma.pistaId)?'flex':'none';
+  if(wrapPista) wrapPista.style.display=((forma.tipo==='foco'||forma.tipo==='texto'||forma.tipo==='jugador')&&forma.pistaId)?'flex':'none';
   if(forma.tipo==='texto'){
     const inp=document.getElementById('ved-sel-texto-input');
     if(inp) inp.value=forma.texto||'';
@@ -20744,11 +20937,13 @@ function _vedCambiarDuracionPausaSeleccion(){
 // nada, para cuando solo se quiere "soltarlo" donde ya está.
 function _vedDejarDeSeguirSeleccion(){
   const d=_vedFormaSeleccionadaActual();
-  if(!d||d.tipo!=='foco'||!d.pistaId) return;
+  if(!d||!d.pistaId||(d.tipo!=='foco'&&d.tipo!=='texto'&&d.tipo!=='jugador')) return;
   const r=_vedResolverForma(d);
-  d.cx=r.cx; d.cy=r.cy; d.pistaId=null;
+  if(d.tipo==='foco'){ d.cx=r.cx; d.cy=r.cy; } else { d.x=r.x; d.y=r.y; }
+  d.pistaId=null;
   document.getElementById('ved-sel-pista-wrap').style.display='none';
-  toast('📍 Este foco ya no sigue al jugador automáticamente');
+  const nombre=d.tipo==='foco'?'foco':(d.tipo==='texto'?'texto':'marcador');
+  toast('📍 Este '+nombre+' ya no sigue al jugador automáticamente');
   _vedRedibujarOverlayTrabajo();
 }
 // Botón "✋ Corregir a mano" del panel: empieza a grabar seguimiento
@@ -20759,14 +20954,15 @@ function _vedDejarDeSeguirSeleccion(){
 // jugador" o con la detección automática.
 function _vedGrabarSeguimientoDesdeSeleccion(){
   const d=_vedFormaSeleccionadaActual();
-  if(!d||d.tipo!=='foco'||!d.pistaId||!_vedDibActivo) return;
+  if(!d||!d.pistaId||(d.tipo!=='foco'&&d.tipo!=='texto'&&d.tipo!=='jugador')||!_vedDibActivo) return;
   const proyecto=_vedProyectoActual();
   const corte=proyecto&&(proyecto.cortes||[]).find(c=>c.id===_vedDibActivo.corteId);
   if(!corte) return;
   _vedElegirHerramienta('seguimientoManual');
   _vedSeleccionarForma(d);
   const r=_vedResolverForma(d);
-  _vedEmpezarGrabacionManual(corte,d.pistaId,r.cx,r.cy);
+  const cx=(d.tipo==='foco')?r.cx:r.x, cy=(d.tipo==='foco')?r.cy:r.y;
+  _vedEmpezarGrabacionManual(corte,d.pistaId,cx,cy);
 }
 // ── Control de "cuándo se ve" cada forma (aparece en un momento del
 // corte y dura unos segundos, en vez de verse durante todo el corte) ──
