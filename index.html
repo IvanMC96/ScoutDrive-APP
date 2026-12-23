@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title id="page-title">Scoutdrive</title>
-<meta name="app-version" content="2026-12-23-9">
+<meta name="app-version" content="2026-12-23-11">
 
 <!-- ── AUTO-ACTUALIZACIÓN — comprueba si hay una versión más reciente
      publicada (al abrir la app y cada vez que se vuelve a ella tras
@@ -18429,9 +18429,7 @@ async function _vedDescargarUnoDesdeBuscador(proyectoId,corteId){
   toast('⏳ Generando el vídeo recortado — no cambies de pantalla hasta que termine...');
   try{
     const {blob,extension}=await _vedExportarCortes([{proyectoId,corte}]);
-    const nombreBase=(proyecto.nombre||'corte').replace(/[^\w\-]+/g,'_');
-    const nombreCorte=(corte.etiqueta||corte.categoria||'corte').replace(/[^\w\-]+/g,'_')||'corte';
-    _vedDescargarBlob(blob,nombreBase+'_'+nombreCorte+'.'+extension);
+    _vedDescargarBlob(blob,_vedNombreArchivoCorte(proyecto,corte)+'.'+extension);
     toast('✅ Vídeo exportado ('+extension.toUpperCase()+') — revisa tus descargas');
   }catch(e){
     console.error(e);
@@ -18679,7 +18677,7 @@ function _vedCapturarFotograma(){
   dibujos.forEach(d=>{ try{ _vedDibujarForma(ctx,_vedResolverForma(d),box); }catch(e){ console.warn('No se ha podido incluir una forma en la captura:',e); } });
   canvas.toBlob(blob=>{
     if(!blob){ toast('No se ha podido generar la imagen',true); return; }
-    const nombreBase=(_vedProyectoActual()?.nombre||'fotograma').replace(/[^\w\-]+/g,'_');
+    const nombreBase=_nombreArchivoDescarga(_vedProyectoActual()?.nombre||'fotograma');
     _vedDescargarBlob(blob,nombreBase+'_frame_'+Math.round(video.currentTime)+'s.png');
     toast('📸 Fotograma exportado');
   },'image/png');
@@ -21816,6 +21814,24 @@ function _vedDescargarBlob(blob,nombreArchivo){
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
+// Nombre de archivo (sin extensión) al exportar UN solo clip: antepone el
+// nombre del partido/proyecto (para poder identificar de qué partido es
+// cuando se acumulan varias descargas en la carpeta de Descargas) y usa
+// la ETIQUETA que el usuario le haya puesto a ESE clip en concreto
+// (p.ej. "Robo en campo rival"), o si no tiene, su categoría oficial —
+// pedido por el usuario: "que ese texto de ese clip se exporte... y el
+// texto de ese vídeo tenga ese nombre". Reutiliza `_nombreArchivoDescarga`
+// (el saneador de nombres de archivo que ya usaban las fotos de jugador/
+// escudo, línea ~5387) en vez del patrón suelto `.replace(/[^\w\-]+/g,'_')`
+// que había aquí antes — ese patrón no entendía acentos/tildes como un
+// bloque (p.ej. "Córner" salía como "C_rner", con un "_" literal donde
+// iba la "ó", en vez de "corner" limpio), porque `\w` en una expresión
+// regular de JavaScript solo reconoce letras SIN tilde.
+function _vedNombreArchivoCorte(proyecto,corte){
+  const base=_nombreArchivoDescarga(proyecto&&proyecto.nombre||'corte');
+  const etiqueta=_nombreArchivoDescarga(corte&&(corte.etiqueta||corte.categoria)||'corte');
+  return base+'_'+etiqueta;
+}
 // items acepta dos formatos, para no duplicar este motor:
 //   - cortes "a secas" (comportamiento de siempre: todos del proyecto
 //     actualmente abierto, _vedProyectoActual())
@@ -21989,9 +22005,7 @@ async function _vedExportarCorte(corteId){
   toast('⏳ Generando el vídeo recortado — no cambies de pantalla hasta que termine...');
   try{
     const {blob,extension}=await _vedExportarCortes([corte]);
-    const nombreBase=(proyecto.nombre||'corte').replace(/[^\w\-]+/g,'_');
-    const nombreCorte=(corte.etiqueta||corte.categoria||'corte').replace(/[^\w\-]+/g,'_')||'corte';
-    _vedDescargarBlob(blob,nombreBase+'_'+nombreCorte+'.'+extension);
+    _vedDescargarBlob(blob,_vedNombreArchivoCorte(proyecto,corte)+'.'+extension);
     toast('✅ Vídeo exportado ('+extension.toUpperCase()+') — revisa tus descargas');
   }catch(e){
     console.error(e);
@@ -22172,6 +22186,31 @@ function _vozInterpretarComando(textoOriginal){
   if(/\b(abre|abrir)\b/.test(norm)&&/\b(partido|proyecto|video|vídeo)\b/.test(norm)){
     const resto=_vozQuitarRelleno(texto.replace(/.*?\b(abre|abrir)\b/i,'').replace(/\b(el|un|contra el|contra|partido|proyecto|video|vídeo)\b/gi,' '));
     return {accion:'abrir_partido',nombre:resto,resumen:'Abrir el partido «'+resto+'»'};
+  }
+
+  // "mueve este corte a transición ofensiva" / "pasa este clip de
+  // transición a córner" / "cambia la categoría a penalti" — pedido por
+  // el usuario para cuando se ha confundido al etiquetar un clip recién
+  // creado (p.ej. por voz, al decir "corta...") y quiere corregir SOLO
+  // la categoría sin abrir el modal "✏️ Renombrar" a mano. Actúa sobre
+  // el ÚLTIMO clip creado (ver _vozEjecutarAccion) — igual que ya hacía
+  // "deshaz eso" en la ronda anterior. Trabaja sobre `norm` (sin
+  // acentos), como el resto de comandos añadidos tras la primera ronda.
+  if(/\b(mueve|mover|pasa|pasalo|cambia|cambialo|recategoriza)\b/.test(norm)){
+    let resto=norm.replace(/\b(mueve|mover|pasalo|pasa|cambialo|cambia|recategoriza|este corte|este clip|el corte|el clip|la categoria|de categoria)\b/g,' ');
+    // Si se dice también el origen ("de transición a córner"), solo
+    // interesa el DESTINO — lo que va después de la ÚLTIMA "a"/"por"
+    // suelta (el "*" inicial, voraz, se come el origen antes de probar).
+    const mDestino=resto.match(/^[\s\S]*\b(?:a|por)\b([\s\S]+)$/);
+    const fragmentoDestino=mDestino?mDestino[1]:resto;
+    const categoria=_vozResolverCategoria(fragmentoDestino);
+    // Si el disparador "mueve/pasa/cambia..." está claro pero no se
+    // reconoce ninguna categoría de destino, se devuelve null (y se
+    // avisa de "no entendido") en vez de dejar caer la frase al
+    // comando por defecto de "buscar jugador" — decir "no he
+    // encontrado ningún jugador ni equipo" ahí sería un mensaje
+    // confuso para lo que claramente era un intento de recategorizar.
+    return categoria?{accion:'recategorizar_corte',categoria,resumen:'Cambiar la categoría del último clip a «'+categoria+'»'}:null;
   }
 
   // ── Lo que sigue son los comandos añadidos cuando el usuario pidió
@@ -22459,6 +22498,27 @@ function _vedDeshacerUltimoCorte(){
   toast('↩️ Último clip deshecho ('+_vedFormatoTiempo(quitado.inicio)+' – '+_vedFormatoTiempo(quitado.fin)+(quitado.categoria?' — '+quitado.categoria:'')+')');
 }
 
+// Crea un corte a partir de las marcas de inicio/fin YA puestas (por voz
+// o a mano, con "marca inicio"/"marca fin") — el mismo criterio que usa
+// el botón manual "✂️ Crear corte con las marcas de inicio/fin"
+// (_vedCrearCorte), pero sin depender de los campos del formulario de
+// creación manual (categoría/etiqueta/resultado), que la voz no rellena.
+// Pedido por el usuario: "cortar ahora y decidir el final del corte... y
+// que se genere ese corte a donde yo quiera" — con esto, el final del
+// clip queda fijado por el momento en que se dice "marca fin", no por el
+// momento en que se dice "corta".
+function _vozCrearCorteDesdeMarcas(categoria){
+  const proyecto=_vedProyectoActual();
+  if(!proyecto||_vedMarcaInicio==null||_vedMarcaFin==null) return;
+  const inicio=Math.min(_vedMarcaInicio,_vedMarcaFin),fin=Math.max(_vedMarcaInicio,_vedMarcaFin);
+  proyecto.cortes=proyecto.cortes||[];
+  proyecto.cortes.push({id:_vedId('corte'),inicio,fin,categoria:categoria||'',etiqueta:'',resultado:'',dibujos:[]});
+  _vedMarcaInicio=null;_vedMarcaFin=null;
+  saveVDB();
+  renderCortesList();
+  toast('✂️ Clip creado ('+_vedFormatoTiempo(inicio)+' – '+_vedFormatoTiempo(fin)+(categoria?' — '+categoria:'')+')');
+}
+
 // Abre la ficha de un equipo por voz (editE ya hace navTo('equipo-ed')
 // internamente). Si se ha pedido una temporada, se intenta resolver
 // contra el histórico real del equipo: si es la actual no hace falta
@@ -22509,8 +22569,30 @@ function _vozEjecutarAccion(comando){
       return;
     case 'cortar':
       if(!enEditorDeVideo){ toast('Este comando solo funciona dentro del editor de vídeo — abre primero un partido',true); return; }
-      _vedEtiquetarRapido(comando.categoria||'');
+      // Si ya se habían marcado inicio Y fin por voz (p.ej. "marca
+      // inicio" ahora, dejar correr el vídeo, y "marca fin" cuando pasa
+      // lo que se quiere capturar), "corta" usa ESOS dos puntos exactos
+      // — el mismo criterio que ya usaba el botón manual "✂️ Crear corte
+      // con las marcas de inicio/fin" (_vedCrearCorte) — en vez de la
+      // ventana fija pre/post de la etiqueta rápida. Así "cortar ahora y
+      // decidir el final del corte" (pedido por el usuario) funciona de
+      // verdad: el final no se fija en el momento de decir "corta", sino
+      // en el momento en que se marcó el fin.
+      if(_vedMarcaInicio!=null&&_vedMarcaFin!=null) _vozCrearCorteDesdeMarcas(comando.categoria||'');
+      else _vedEtiquetarRapido(comando.categoria||'');
       return;
+    case 'recategorizar_corte': {
+      if(!enEditorDeVideo){ toast('Este comando solo funciona dentro del editor de vídeo — abre primero un partido',true); return; }
+      const proyecto=_vedProyectoActual();
+      const corte=(proyecto.cortes||[])[proyecto.cortes.length-1];
+      if(!corte){ toast('No hay ningún clip todavía al que cambiarle la categoría',true); return; }
+      const categoriaAnterior=corte.categoria||'(sin categoría)';
+      corte.categoria=comando.categoria;
+      saveVDB();
+      renderCortesList();
+      toast('🔀 Último clip movido de «'+categoriaAnterior+'» a «'+comando.categoria+'»');
+      return;
+    }
     case 'abrir_partido': {
       const proyecto=_vozBuscarMejorProyectoVideo(comando.nombre);
       if(!proyecto){ toast('No he encontrado ningún partido con ese nombre',true); return; }
