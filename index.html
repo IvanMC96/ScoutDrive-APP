@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title id="page-title">Scoutdrive</title>
-<meta name="app-version" content="2026-12-23-4">
+<meta name="app-version" content="2026-12-23-5">
 
 <!-- ── AUTO-ACTUALIZACIÓN — comprueba si hay una versión más reciente
      publicada (al abrir la app y cada vez que se vuelve a ella tras
@@ -2485,6 +2485,7 @@ body.solo-lectura .ed-panel-form {
       <div class="ved-color-sw" style="background:#39d3f0" data-color="#39d3f0" onclick="_vedElegirColor('#39d3f0',this)"></div>
       <div class="ved-color-sw" style="background:#3fb950" data-color="#3fb950" onclick="_vedElegirColor('#3fb950',this)"></div>
       <div class="ved-color-sw" style="background:#e6edf3" data-color="#e6edf3" onclick="_vedElegirColor('#e6edf3',this)"></div>
+      <input type="color" id="ved-color-picker" value="#f85149" onchange="_vedElegirColor(this.value,null)" title="Color personalizado (cualquier HEX/RGB)" style="width:26px;height:26px;padding:0;border:none;border-radius:6px;cursor:pointer;background:none;vertical-align:middle">
       <div class="ved-toolbar-sep"></div>
       <button class="btn b-ghost b-sm" onclick="_vedDeshacerDibujo()">↩️ Deshacer</button>
       <button class="btn b-ghost b-sm" onclick="_vedBorrarTodoDibujo()">🗑️ Borrar todo</button>
@@ -2501,11 +2502,40 @@ body.solo-lectura .ed-panel-form {
       <div class="ved-color-sw ved-color-sw-sel" style="background:#39d3f0" data-color="#39d3f0" onclick="_vedCambiarColorSeleccion('#39d3f0',this)"></div>
       <div class="ved-color-sw ved-color-sw-sel" style="background:#3fb950" data-color="#3fb950" onclick="_vedCambiarColorSeleccion('#3fb950',this)"></div>
       <div class="ved-color-sw ved-color-sw-sel" style="background:#e6edf3" data-color="#e6edf3" onclick="_vedCambiarColorSeleccion('#e6edf3',this)"></div>
+      <input type="color" id="ved-sel-color-picker" onchange="_vedCambiarColorSeleccion(this.value,null)" title="Color personalizado (cualquier HEX/RGB)" style="width:24px;height:24px;padding:0;border:none;border-radius:6px;cursor:pointer;background:none;vertical-align:middle">
       <div class="ved-toolbar-sep"></div>
       <button class="btn b-ghost b-sm" onclick="_vedCambiarTamanoSeleccion(0.85)" title="Reducir tamaño">➖ Tamaño</button>
       <button class="btn b-ghost b-sm" onclick="_vedCambiarTamanoSeleccion(1.176)" title="Aumentar tamaño">➕ Tamaño</button>
+      <span id="ved-sel-grosor-wrap" style="display:none;align-items:center;gap:5px">
+        <button class="btn b-ghost b-sm" onclick="_vedCambiarGrosorSeleccion(0.8)" title="Línea más fina">➖ Grosor</button>
+        <button class="btn b-ghost b-sm" onclick="_vedCambiarGrosorSeleccion(1.25)" title="Línea más gruesa">➕ Grosor</button>
+      </span>
+      <span id="ved-sel-opacidad-wrap" style="display:none;align-items:center;gap:5px">
+        <span style="font-size:10.5px;color:var(--gris)">Opacidad</span>
+        <select id="ved-sel-opacidad-select" onchange="_vedCambiarOpacidadSeleccion()" style="font-size:11px">
+          <option value="1">100%</option>
+          <option value="0.85">85%</option>
+          <option value="0.7">70%</option>
+          <option value="0.5">50%</option>
+          <option value="0.35">35%</option>
+          <option value="0.2">20%</option>
+        </select>
+      </span>
+      <span id="ved-sel-discontinua-wrap" style="display:none;align-items:center;gap:4px">
+        <label style="display:flex;align-items:center;gap:4px;font-size:10.5px;color:var(--gris);cursor:pointer">
+          <input type="checkbox" id="ved-sel-discontinua-check" style="width:auto" onchange="_vedCambiarDiscontinuaSeleccion()">
+          ╌ Discontinua
+        </label>
+      </span>
       <span id="ved-sel-texto-wrap" style="display:none;align-items:center;gap:5px">
         <input type="text" id="ved-sel-texto-input" placeholder="Texto" style="width:140px" onchange="_vedCambiarTextoSeleccion()">
+        <select id="ved-sel-tipografia-select" onchange="_vedCambiarTipografiaSeleccion()" style="font-size:11px" title="Tipografía del texto">
+          <option value="Arial" style="font-family:Arial,sans-serif">Arial</option>
+          <option value="Georgia" style="font-family:Georgia,serif">Georgia</option>
+          <option value="Courier New" style="font-family:'Courier New',monospace">Courier New</option>
+          <option value="Impact" style="font-family:Impact,sans-serif">Impact</option>
+          <option value="Verdana" style="font-family:Verdana,sans-serif">Verdana</option>
+        </select>
       </span>
       <span id="ved-sel-numero-wrap" style="display:none;align-items:center;gap:5px">
         <input type="text" id="ved-sel-numero-input" placeholder="Nº" maxlength="3" style="width:50px" onchange="_vedCambiarNumeroSeleccion()">
@@ -19175,17 +19205,47 @@ function _vedResolverForma(d,tRel,pistas){
 // — se usa tanto al dibujarlo como al comprobar si un clic cae dentro, así
 // que vive en una sola constante compartida (ver _vedBuscarFormaEnPunto).
 const _VED_VISION_MEDIO_ANGULO=Math.PI/6;
+// Tipografías disponibles para la herramienta "🔤 Texto" (pedido explícito
+// del usuario tras comparar con Metrica Sports/Once Sport) — un puñado de
+// familias con estilos bien distintos entre sí (de palo, con serifa,
+// monoespaciada, un "display" grueso) y con una familia de refuerzo (la
+// que habría detrás de la coma) por si el dispositivo no tiene instalada
+// la elegida, para que el texto nunca se quede sin tipografía ninguna.
+const _VED_TIPOGRAFIAS_TEXTO=['Arial','Georgia','Courier New','Impact','Verdana'];
+function _vedFontCssFamilia(tipografia){
+  const mapa={
+    'Arial':'Arial,Helvetica,sans-serif',
+    'Georgia':'Georgia,"Times New Roman",serif',
+    'Courier New':'"Courier New",Courier,monospace',
+    'Impact':'Impact,"Arial Narrow",sans-serif',
+    'Verdana':'Verdana,Geneva,sans-serif',
+  };
+  return mapa[tipografia]||mapa['Arial'];
+}
 function _vedDibujarForma(ctx,d,box){
   const X=n=>box.ox+n*box.dw, Y=n=>box.oy+n*box.dh;
   const col=d.color||'#f85149';
+  // "grosor": multiplicador sobre el ancho de trazo de siempre (1 = el de
+  // toda la vida, como si el campo no existiera — así los dibujos ya
+  // guardados antes de esta mejora no cambian de aspecto). "opacidad"
+  // igual, 1 = totalmente opaco (comportamiento de siempre). Pedido
+  // explícito del usuario tras comparar con Metrica Sports/Once Sport.
+  const gm=(d.grosor!=null && isFinite(d.grosor))?d.grosor:1;
+  const op=(d.opacidad!=null && isFinite(d.opacidad))?d.opacidad:1;
+  // Guion para "discontinua" — depende del grosor para que el patrón se
+  // vea proporcionado también en trazos muy finos/muy gruesos.
+  const guionDiscontinua=()=>{ if(d.discontinua) ctx.setLineDash([Math.max(6,box.dw*0.012)*gm,Math.max(5,box.dw*0.009)*gm]); };
   ctx.save();
+  ctx.globalAlpha=op;
   ctx.strokeStyle=col; ctx.fillStyle=col;
-  ctx.lineWidth=Math.max(2,box.dw*0.005);
+  ctx.lineWidth=Math.max(2,box.dw*0.005)*gm;
   ctx.lineJoin='round'; ctx.lineCap='round';
   if(d.tipo==='linea'){
-    ctx.lineWidth=Math.max(2,box.dw*0.004);
+    ctx.lineWidth=Math.max(2,box.dw*0.004)*gm;
+    guionDiscontinua();
     ctx.beginPath();ctx.moveTo(X(d.x1),Y(d.y1));ctx.lineTo(X(d.x2),Y(d.y2));ctx.stroke();
   }else if(d.tipo==='flecha'){
+    guionDiscontinua();
     const x1=X(d.x1),y1=Y(d.y1),x2=X(d.x2),y2=Y(d.y2);
     ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
     const ang=Math.atan2(y2-y1,x2-x1), tam=Math.max(10,box.dw*0.02);
@@ -19199,6 +19259,7 @@ function _vedDibujarForma(ctx,d,box){
     // al segmento recto — así la curvatura es automática (no hay que
     // guardar un tercer punto) y queda igual de bien venga el trazo de
     // donde venga.
+    guionDiscontinua();
     const x1=X(d.x1),y1=Y(d.y1),x2=X(d.x2),y2=Y(d.y2);
     const mx=(x1+x2)/2, my=(y1+y2)/2;
     const dx=x2-x1, dy=y2-y1, len=Math.hypot(dx,dy)||1;
@@ -19214,10 +19275,13 @@ function _vedDibujarForma(ctx,d,box){
     ctx.closePath();ctx.fill();
   }else if(d.tipo==='trayectoria'){
     // Línea discontinua con punta de flecha — recorrido/trayectoria
-    // previsto de un jugador o del balón, estilo "Future Trail".
+    // previsto de un jugador o del balón, estilo "Future Trail". Siempre
+    // discontinua por diseño (es lo que la distingue de una flecha
+    // normal), así que el campo "discontinua" no se usa aquí — pero el
+    // grosor sí se puede ajustar igual que en el resto de herramientas.
     const x1=X(d.x1),y1=Y(d.y1),x2=X(d.x2),y2=Y(d.y2);
     ctx.save();
-    ctx.lineWidth=Math.max(2,box.dw*0.0045);
+    ctx.lineWidth=Math.max(2,box.dw*0.0045)*gm;
     ctx.setLineDash([Math.max(6,box.dw*0.012),Math.max(5,box.dw*0.009)]);
     ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
     ctx.restore();
@@ -19228,7 +19292,8 @@ function _vedDibujarForma(ctx,d,box){
     ctx.lineTo(x2-tam*Math.cos(ang+Math.PI/7),y2-tam*Math.sin(ang+Math.PI/7));
     ctx.closePath();ctx.fill();
   }else if(d.tipo==='rect'){
-    ctx.lineWidth=Math.max(2,box.dw*0.004);
+    ctx.lineWidth=Math.max(2,box.dw*0.004)*gm;
+    guionDiscontinua();
     ctx.strokeRect(X(d.x),Y(d.y),d.w*box.dw,d.h*box.dh);
   }else if(d.tipo==='zona'){
     // Zona del campo resaltada — relleno translúcido + borde, como las
@@ -19236,10 +19301,12 @@ function _vedDibujarForma(ctx,d,box){
     const px=X(d.x),py=Y(d.y),pw=d.w*box.dw,ph=d.h*box.dh;
     ctx.fillStyle=_vedColorConAlpha(col,.28);
     ctx.fillRect(px,py,pw,ph);
-    ctx.lineWidth=Math.max(1.5,box.dw*0.003);
+    ctx.lineWidth=Math.max(1.5,box.dw*0.003)*gm;
+    guionDiscontinua();
     ctx.strokeRect(px,py,pw,ph);
   }else if(d.tipo==='circulo'){
-    ctx.lineWidth=Math.max(2,box.dw*0.004);
+    ctx.lineWidth=Math.max(2,box.dw*0.004)*gm;
+    guionDiscontinua();
     ctx.beginPath();ctx.arc(X(d.cx),Y(d.cy),Math.max(2,d.r*box.dw),0,Math.PI*2);ctx.stroke();
   }else if(d.tipo==='foco'){
     // "Foco" — al estilo de los gráficos de seguimiento de Metrica Sports/
@@ -19269,11 +19336,12 @@ function _vedDibujarForma(ctx,d,box){
     ctx.ellipse(cx,cy,r,ry,0,0,Math.PI*2);
     ctx.fillStyle=_vedColorConAlpha(col,.22);
     ctx.fill();
-    ctx.lineWidth=Math.max(2,box.dw*0.0045);
+    ctx.lineWidth=Math.max(2,box.dw*0.0045)*gm;
     ctx.strokeStyle=col;
     ctx.stroke();
   }else if(d.tipo==='triangulo'){
-    ctx.lineWidth=Math.max(2,box.dw*0.004);
+    ctx.lineWidth=Math.max(2,box.dw*0.004)*gm;
+    guionDiscontinua();
     ctx.beginPath();
     ctx.moveTo(X(d.x1),Y(d.y1));ctx.lineTo(X(d.x2),Y(d.y2));ctx.lineTo(X(d.x3),Y(d.y3));
     ctx.closePath();ctx.stroke();
@@ -19289,11 +19357,13 @@ function _vedDibujarForma(ctx,d,box){
     const pts=(d.puntos||[]).map(p=>({x:X(p.x),y:Y(p.y)}));
     const radioAnillo=Math.max(7,box.dw*0.018);
     const ryAnillo=radioAnillo*0.42;
-    ctx.lineWidth=Math.max(2,box.dw*0.0045);
+    ctx.lineWidth=Math.max(2,box.dw*0.0045)*gm;
     if(pts.length>=2){
+      guionDiscontinua();
       ctx.beginPath();
       pts.forEach((p,i)=>{ if(i===0) ctx.moveTo(p.x,p.y); else ctx.lineTo(p.x,p.y); });
       ctx.stroke();
+      ctx.setLineDash([]); // los anillos de cada jugador quedan sólidos, solo la línea que los une es discontinua
     }
     pts.forEach(p=>{
       ctx.beginPath();
@@ -19310,8 +19380,10 @@ function _vedDibujarForma(ctx,d,box){
     // medida real conocida (ver _vedDistanciaRegla). Sin calibrar, se
     // avisa en vez de inventarse un número.
     const x1=X(d.x1),y1=Y(d.y1),x2=X(d.x2),y2=Y(d.y2);
-    ctx.lineWidth=Math.max(2,box.dw*0.0035);
+    ctx.lineWidth=Math.max(2,box.dw*0.0035)*gm;
+    guionDiscontinua();
     ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+    ctx.setLineDash([]); // los topes de los extremos quedan sólidos, solo la línea principal es discontinua
     const ang=Math.atan2(y2-y1,x2-x1), perp=ang+Math.PI/2, tope=Math.max(6,box.dw*0.012);
     [[x1,y1],[x2,y2]].forEach(([px,py])=>{
       ctx.beginPath();
@@ -19339,7 +19411,7 @@ function _vedDibujarForma(ctx,d,box){
     const r=Math.max(11,box.dw*0.024*(d.escala||1));
     const cx=X(d.x), cy=Y(d.y);
     ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.fillStyle=col; ctx.fill();
-    ctx.lineWidth=Math.max(1.5,box.dw*0.0028); ctx.strokeStyle='rgba(0,0,0,.55)'; ctx.stroke();
+    ctx.lineWidth=Math.max(1.5,box.dw*0.0028)*gm; ctx.strokeStyle='rgba(0,0,0,.55)'; ctx.stroke();
     ctx.fillStyle=_vedColorTextoContraste(col);
     const tamFuenteJ=Math.max(11,Math.round(r*1.05));
     ctx.font='bold '+tamFuenteJ+'px Arial,sans-serif';
@@ -19348,7 +19420,7 @@ function _vedDibujarForma(ctx,d,box){
     ctx.textAlign='left'; ctx.textBaseline='alphabetic';
   }else if(d.tipo==='texto'){
     const tamFuente=Math.max(13,Math.round(box.dw*0.03*(d.escala||1)));
-    ctx.font='bold '+tamFuente+'px Arial,sans-serif';
+    ctx.font='bold '+tamFuente+'px '+_vedFontCssFamilia(d.tipografia);
     ctx.textBaseline='top';
     const tx=X(d.x), ty=Y(d.y);
     const ancho=ctx.measureText(d.texto||'').width;
@@ -19369,7 +19441,8 @@ function _vedDibujarForma(ctx,d,box){
     ctx.closePath();
     ctx.fillStyle=_vedColorConAlpha(col,.22);
     ctx.fill();
-    ctx.lineWidth=Math.max(1.5,box.dw*0.003);
+    ctx.lineWidth=Math.max(1.5,box.dw*0.003)*gm;
+    guionDiscontinua();
     ctx.strokeStyle=_vedColorConAlpha(col,.8);
     ctx.stroke();
     // Un puntito en el origen, para que se vea claro desde dónde "mira".
@@ -19389,7 +19462,8 @@ function _vedDibujarForma(ctx,d,box){
         ctx.fillStyle=_vedColorConAlpha(col,.22);
         ctx.fill();
       }
-      ctx.lineWidth=Math.max(2,box.dw*0.0035);
+      ctx.lineWidth=Math.max(2,box.dw*0.0035)*gm;
+      guionDiscontinua();
       ctx.stroke();
     }
     const radioPunto=Math.max(4,box.dw*0.01);
@@ -19403,7 +19477,7 @@ function _vedDibujarForma(ctx,d,box){
     const r=Math.max(13,box.dw*0.026*(d.escala||1));
     const cx=X(d.x),cy=Y(d.y);
     ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.fillStyle=col; ctx.fill();
-    ctx.lineWidth=Math.max(1.5,box.dw*0.0028); ctx.strokeStyle='rgba(0,0,0,.55)'; ctx.stroke();
+    ctx.lineWidth=Math.max(1.5,box.dw*0.0028)*gm; ctx.strokeStyle='rgba(0,0,0,.55)'; ctx.stroke();
     ctx.fillStyle=_vedColorTextoContraste(col);
     const tamFuenteP=Math.max(12,Math.round(r*0.95));
     ctx.font='bold '+tamFuenteP+'px Arial,sans-serif';
@@ -20837,6 +20911,8 @@ function _vedSeleccionarForma(forma){
   }
   panel.style.display='flex';
   panel.querySelectorAll('.ved-color-sw-sel').forEach(b=>b.classList.toggle('on',b.dataset.color===forma.color));
+  const pickerSel=document.getElementById('ved-sel-color-picker');
+  if(pickerSel) pickerSel.value=/^#[0-9a-fA-F]{6}$/.test(forma.color||'')?forma.color:'#f85149';
   // "texto"/"jugador"/"pausa" son las únicas formas con contenido propio
   // editable (el texto en sí, el número de dorsal, o los segundos de
   // congelación) — se muestra el campo correspondiente solo para su tipo,
@@ -20852,6 +20928,8 @@ function _vedSeleccionarForma(forma){
   if(forma.tipo==='texto'){
     const inp=document.getElementById('ved-sel-texto-input');
     if(inp) inp.value=forma.texto||'';
+    const selTipo=document.getElementById('ved-sel-tipografia-select');
+    if(selTipo) selTipo.value=forma.tipografia||'Arial';
   }
   if(forma.tipo==='jugador'){
     const inp=document.getElementById('ved-sel-numero-input');
@@ -20860,6 +20938,27 @@ function _vedSeleccionarForma(forma){
   if(forma.tipo==='pausa'){
     const inp=document.getElementById('ved-sel-pausa-input');
     if(inp) inp.value=forma.duracion||3;
+  }
+  // "Grosor"/"Discontinua" — pulido de trazo (pedido explícito del usuario
+  // tras comparar con Metrica Sports/Once Sport): "texto" no tiene ningún
+  // trazo visible (es solo relleno), así que no tiene sentido para ella;
+  // "discontinua" además solo tiene sentido en formas con un contorno
+  // "de línea" propiamente dicho, no en marcadores redondos rellenos
+  // (jugador/pausa/foco) donde quedaría raro.
+  const wrapGrosor=document.getElementById('ved-sel-grosor-wrap');
+  if(wrapGrosor) wrapGrosor.style.display=forma.tipo==='texto'?'none':'flex';
+  const wrapOpacidad=document.getElementById('ved-sel-opacidad-wrap');
+  if(wrapOpacidad){
+    wrapOpacidad.style.display='flex';
+    const selOp=document.getElementById('ved-sel-opacidad-select');
+    if(selOp) selOp.value=String(forma.opacidad!=null?forma.opacidad:1);
+  }
+  const wrapDiscontinua=document.getElementById('ved-sel-discontinua-wrap');
+  const _VED_TIPOS_CON_DISCONTINUA=['linea','flecha','flechaCurva','rect','circulo','triangulo','regla','zona','enlace','areaFormacion','vision'];
+  if(wrapDiscontinua){
+    wrapDiscontinua.style.display=_VED_TIPOS_CON_DISCONTINUA.includes(forma.tipo)?'flex':'none';
+    const chk=document.getElementById('ved-sel-discontinua-check');
+    if(chk) chk.checked=!!forma.discontinua;
   }
   // Al seleccionar una forma ya dibujada, el panel de tiempo pasa a
   // mostrar/editar SU propia ventana (una forma vieja sin t/dur guardados
@@ -20918,6 +21017,41 @@ function _vedCambiarNumeroSeleccion(){
   if(!d||d.tipo!=='jugador') return;
   const v=document.getElementById('ved-sel-numero-input').value;
   d.numero=(v||'').trim().slice(0,3);
+  _vedRedibujarOverlayTrabajo();
+}
+// Cambia la tipografía de un "🔤 Texto" seleccionado — pedido explícito del
+// usuario tras comparar con Metrica Sports/Once Sport ("textos diferentes
+// tipografías"). Ver _VED_TIPOGRAFIAS_TEXTO/_vedFontCssFamilia.
+function _vedCambiarTipografiaSeleccion(){
+  const d=_vedFormaSeleccionadaActual();
+  if(!d||d.tipo!=='texto') return;
+  const v=document.getElementById('ved-sel-tipografia-select').value;
+  d.tipografia=_VED_TIPOGRAFIAS_TEXTO.includes(v)?v:'Arial';
+  _vedRedibujarOverlayTrabajo();
+}
+// Grosor/opacidad/discontinua — mismo pulido de trazo pedido por el
+// usuario viendo Metrica Sports ("width" personalizable en cada
+// anotación) y Once Sport (opacidad en su selector de color y en los
+// cuadros de texto, línea recta/discontinua/curva). "grosor" es un
+// multiplicador sobre el ancho de trazo de cada tipo (1 = el de siempre,
+// igual que "escala" para texto/jugador/pausa — ver _vedDibujarForma).
+function _vedCambiarGrosorSeleccion(factor){
+  const d=_vedFormaSeleccionadaActual();
+  if(!d||d.tipo==='texto') return;
+  d.grosor=Math.min(3,Math.max(0.4,(d.grosor!=null?d.grosor:1)*factor));
+  _vedRedibujarOverlayTrabajo();
+}
+function _vedCambiarOpacidadSeleccion(){
+  const d=_vedFormaSeleccionadaActual();
+  if(!d) return;
+  const v=parseFloat(document.getElementById('ved-sel-opacidad-select').value);
+  d.opacidad=isNaN(v)?1:Math.min(1,Math.max(0.1,v));
+  _vedRedibujarOverlayTrabajo();
+}
+function _vedCambiarDiscontinuaSeleccion(){
+  const d=_vedFormaSeleccionadaActual();
+  if(!d) return;
+  d.discontinua=document.getElementById('ved-sel-discontinua-check').checked;
   _vedRedibujarOverlayTrabajo();
 }
 // Edita en el sitio cuántos segundos congela el vídeo una "⏸ Pausa
