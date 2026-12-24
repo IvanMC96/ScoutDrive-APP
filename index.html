@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title id="page-title">Scoutdrive</title>
-<meta name="app-version" content="2026-12-24-14">
+<meta name="app-version" content="2026-12-24-15">
 
 <!-- ── AUTO-ACTUALIZACIÓN — comprueba si hay una versión más reciente
      publicada (al abrir la app y cada vez que se vuelve a ella tras
@@ -109,6 +109,12 @@ body{font-family:'Segoe UI',system-ui,Arial,sans-serif;background:var(--bg);colo
    activo) y los 2 avisos flotantes (ver el HTML justo debajo del topbar). */
 #btn-voz.voz-activo{background:#b91c1c;color:#fff;animation:vozPulso 1.2s ease-in-out infinite;}
 @keyframes vozPulso{0%,100%{box-shadow:0 0 0 0 rgba(185,28,28,.55);}50%{box-shadow:0 0 0 7px rgba(185,28,28,0);}}
+/* 👂 "Oye, Scout" — botón-interruptor junto al del micrófono: color fijo
+   (sin pulso) mientras el modo manos-libres está encendido, para
+   distinguirlo del pulso rojo de "escuchando ahora mismo" (ese sigue
+   siendo solo el aviso flotante #voz-escuchando, que también se reutiliza
+   para el instante en el que se ha dicho "Oye, Scout" y se espera la orden). */
+#btn-voz-despierta.voz-despierta-on{background:#166534;color:#fff;}
 .voz-aviso{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:900;
   background:var(--bg2);border:1px solid var(--border2);border-radius:10px;
   padding:10px 14px;box-shadow:var(--shadow);font-size:12.5px;color:var(--blanco);
@@ -1527,6 +1533,7 @@ body.solo-lectura .ed-panel-form {
     <button class="btn b-ghost" id="btn-volver" onclick="volverDB()">← Volver</button>
   </div>
   <button class="btn b-ghost b-sm" id="btn-voz" onclick="_vozAlternarEscucha()" title="Comando de voz" style="flex-shrink:0;margin-left:8px;display:none">🎙️</button>
+  <button class="btn b-ghost b-sm" id="btn-voz-despierta" onclick="_vozAlternarDespierta()" title="«Oye, Scout» desactivado — toca para activarlo" style="flex-shrink:0;margin-left:4px;display:none">👂</button>
   <button class="btn b-ghost b-sm" onclick="confirmarCerrarSesion()" title="Cerrar sesión" style="flex-shrink:0;margin-left:8px">🚪</button>
 </div>
 
@@ -3112,6 +3119,33 @@ body.solo-lectura .ed-panel-form {
         esto si "⚽ Partidos" es la fuente de todos los datos.
       </p>
       <button class="btn b-naranja" id="btn-recalc-stats-cero" onclick="adminRecalcularStatsDesdeCero()">🔄 Recalcular todo desde Partidos</button>
+    </div>
+  </div>
+
+  <div class="psec" style="margin-top:20px;border:1px solid var(--border);border-radius:8px">
+    <div class="cfg-title" style="padding:14px 16px 0">🎙️ Activación por voz «Oye, Scout»</div>
+    <div class="pbody">
+      <p style="font-size:11px;color:var(--gris);line-height:1.5">
+        Actívalo para no tener que tocar el botón del micrófono: la app se queda
+        escuchando en segundo plano a la espera de esas dos palabras, y en cuanto
+        las oye, se activa sola y hace lo que le pidas justo después — exactamente
+        igual que si hubieras pulsado 🎙️ tú mismo. El botón de "pulsar para
+        hablar" sigue funcionando igual que siempre; esto es solo una forma más
+        de activarlo, sin manos.
+      </p>
+      <p style="font-size:11px;color:var(--gris);line-height:1.5">
+        ⚠️ Mientras está activado, el micrófono se queda escuchando todo el
+        rato (incluso cuando no le estás hablando a la app), lo que gasta más
+        batería y datos que el modo normal de "pulsar para hablar" — actívalo
+        solo cuando te interese tener las manos libres (por ejemplo, mientras
+        grabas un partido) y apágalo cuando no lo necesites. Como el resto de
+        comandos de voz, no es 100% fiable en todos los navegadores
+        (especialmente en iPhone).
+      </p>
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:4px">
+        <input type="checkbox" id="cfg-voz-despierta-activa" style="width:auto" onchange="_vozAlternarDespierta(this.checked)">
+        <span>Activar «Oye, Scout»</span>
+      </label>
     </div>
   </div>
 
@@ -22167,6 +22201,20 @@ async function _vedExportarSeleccionSeparados(){
 // la cabecera de la ficha de la lista junto al nombre.
 const VOZ_LANG='es-ES';
 const VOZ_VENTANA_CONFIRMACION_MS=2000; // tiempo para cancelar antes de ejecutar
+// 👂 "Oye, Scout" (Ronda 11) — pedido por el usuario: "que con esas dos
+// palabras se active automáticamente el audio y vaya a lo que le diga".
+// Acotado con AskUserQuestion (2 preguntas, las 2 resueltas con la opción
+// recomendada): (1) interruptor apagado por defecto — no "siempre
+// escuchando desde que abres la app" — para no gastar batería/datos de
+// fondo cuando no se quiere; (2) se mantienen los DOS caminos: el botón
+// 🎙️ de pulsar-para-hablar sigue funcionando exactamente igual, "Oye,
+// Scout" es solo una forma adicional de activarlo. Al decir la palabra de
+// activación "sola" (sin nada más detrás en la misma frase), se queda
+// "armado" este tiempo esperando la frase con la orden de verdad antes de
+// desarmarse solo (evita quedarse escuchando cualquier conversación de
+// fondo indefinidamente como si fuera un comando).
+const VOZ_DESPIERTA_ARMADA_MS=7000;
+const VOZ_DESPIERTA_KEY='scout_voz_despierta_activa_v1';
 
 function _vozReconocimientoDisponible(){
   return !!(window.SpeechRecognition||window.webkitSpeechRecognition);
@@ -23590,9 +23638,25 @@ function _vozEjecutarAccion(comando){
 let _vozRecognition=null;
 let _vozEscuchando=false;
 let _vozTimeoutConfirmacion=null;
+// ── 👂 "Oye, Scout" (Ronda 11) — estado del reconocedor EN SEGUNDO PLANO,
+// completamente aparte del de pulsar-para-hablar de arriba (ver bloque más
+// abajo, justo después de _vozCancelarAccionPendiente).
+let _vozDespiertaActiva=false;        // el interruptor está encendido (preferencia del usuario, persistida)
+let _vozDespiertaRecognition=null;    // instancia en marcha del reconocedor continuo (o null si está parado)
+let _vozDespiertaArmada=false;        // ya se dijo "Oye, Scout" solo — se espera la orden en la siguiente frase
+let _vozDespiertaArmadaTimeout=null;
 function _vozInicializar(){
+  const disponible=_vozReconocimientoDisponible();
   const btn=document.getElementById('btn-voz');
-  if(btn) btn.style.display=_vozReconocimientoDisponible()?'':'none';
+  if(btn) btn.style.display=disponible?'':'none';
+  const btnDespierta=document.getElementById('btn-voz-despierta');
+  if(btnDespierta) btnDespierta.style.display=disponible?'':'none';
+  if(!disponible) return;
+  let guardado=false;
+  try{ guardado=localStorage.getItem(VOZ_DESPIERTA_KEY)==='1'; }catch(e){}
+  _vozDespiertaActiva=guardado;
+  _vozActualizarToggleDespierta();
+  if(_vozDespiertaActiva) _vozDespiertaArrancar(); // reanuda el modo manos-libres si se dejó encendido la última vez
 }
 function _vozCrearRecognition(){
   const Ctor=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -23612,7 +23676,7 @@ function _vozCrearRecognition(){
     if(final) _vozAlTerminarDeEscuchar(final);
   };
   r.onerror=()=>{ _vozOcultarEscuchando(); _vozEscuchando=false; _vozActualizarBotonEstado(); toast('No se ha podido escuchar el micrófono — inténtalo otra vez',true); };
-  r.onend=()=>{ _vozOcultarEscuchando(); _vozEscuchando=false; _vozActualizarBotonEstado(); };
+  r.onend=()=>{ _vozOcultarEscuchando(); _vozEscuchando=false; _vozActualizarBotonEstado(); _vozDespiertaArrancar(); };
   return r;
 }
 function _vozActualizarBotonEstado(){
@@ -23632,6 +23696,7 @@ function _vozOcultarEscuchando(){
 function _vozAlternarEscucha(){
   if(!_vozReconocimientoDisponible()){ toast('Tu navegador no admite comandos de voz — prueba con Chrome o Safari en el móvil',true); return; }
   if(_vozEscuchando){ try{ _vozRecognition&&_vozRecognition.stop(); }catch(e){} return; }
+  _vozDespiertaPararInterno(); // evita dos reconocedores compitiendo por el mismo micrófono a la vez (se reanuda solo al terminar, ver _vozCrearRecognition.onend)
   _vozCancelarAccionPendiente(); // si había una acción esperando confirmación, un nuevo comando la cancela
   _vozRecognition=_vozCrearRecognition();
   _vozEscuchando=true;
@@ -23662,6 +23727,143 @@ function _vozCancelarAccionPendiente(){
   const el=document.getElementById('voz-confirmacion');
   if(el) el.style.display='none';
   _vozCancelarDesambiguacion(); // un comando nuevo también cancela cualquier duda que estuviera esperando respuesta
+}
+
+// ══════════════════════════════════════════════════════════════════
+// 👂 "Oye, Scout" (Ronda 11) — reconocedor EN SEGUNDO PLANO, continuo,
+// separado del de pulsar-para-hablar de arriba. Mientras el interruptor
+// está encendido, se queda escuchando todo el rato esperando esas dos
+// palabras; en cuanto las detecta, mete lo que venga detrás (en la MISMA
+// frase, o si no en la siguiente) por el MISMO cauce que ya usa el botón
+// 🎙️ (_vozAlTerminarDeEscuchar → _vozInterpretarComando → aviso de
+// confirmación/desambiguación → _vozEjecutarAccion), así que cualquier
+// comando que ya funciona con el botón funciona igual activado por voz,
+// sin tener que duplicar nada de esa lógica.
+function _vozDespiertaDisponible(){ return _vozReconocimientoDisponible(); }
+// Busca "oye" + "Scout" (con tolerancia a errores típicos del
+// reconocedor con una palabra que no es española, p.ej. "escaut"/"escau",
+// vía el mismo _palabraParecida que ya usa el resto de comandos de voz
+// para nombres de jugadores/equipos) dentro de un fragmento YA FINAL.
+// Devuelve null si no se ha dicho, o el texto que viene detrás (con el
+// CASE/acentos originales, puede ser '' si solo se dijo "Oye, Scout").
+function _vozDetectarPalabraActivacion(textoOriginal){
+  const texto=(textoOriginal||'').trim();
+  if(!texto) return null;
+  const norm=_normalizarBusqueda(texto);
+  const palabrasNorm=norm.split(/\s+/).filter(Boolean).map(p=>p.replace(/[^a-z0-9]/g,''));
+  const palabrasOrig=texto.split(/\s+/).filter(Boolean);
+  for(let i=0;i<palabrasNorm.length-1;i++){
+    if(!palabrasNorm[i]||!palabrasNorm[i+1]) continue;
+    if(_palabraParecida('oye',palabrasNorm[i])&&_palabraParecida('scout',palabrasNorm[i+1])){
+      return palabrasOrig.slice(i+2).join(' ').trim();
+    }
+  }
+  return null;
+}
+function _vozCrearDespiertaRecognition(){
+  const Ctor=window.SpeechRecognition||window.webkitSpeechRecognition;
+  const r=new Ctor();
+  r.lang=VOZ_LANG;
+  r.continuous=true;      // se queda escuchando indefinidamente, no solo una frase
+  r.interimResults=false; // solo nos interesan frases YA terminadas (evita disparos a medio decir)
+  r.maxAlternatives=1;
+  r.onresult=(ev)=>{
+    for(let i=ev.resultIndex;i<ev.results.length;i++){
+      if(!ev.results[i].isFinal) continue;
+      _vozDespiertaProcesarFragmento(ev.results[i][0].transcript);
+    }
+  };
+  r.onerror=(ev)=>{
+    // Un permiso denegado de verdad apaga el interruptor (para no dejarlo
+    // "encendido" sin que pueda funcionar nunca) — el resto de errores
+    // (silencios largos, cortes de red puntuales...) son normales en modo
+    // continuo y solo provocan un reintento silencioso vía onend.
+    if(ev&&ev.error==='not-allowed'){
+      _vozDespiertaActiva=false;
+      _vozGuardarDespiertaActiva();
+      _vozActualizarToggleDespierta();
+      toast('🎙️ Permiso de micrófono denegado — «Oye, Scout» se ha desactivado',true);
+    }
+  };
+  r.onend=()=>{
+    _vozDespiertaRecognition=null;
+    if(_vozDespiertaActiva&&!_vozEscuchando) setTimeout(_vozDespiertaArrancar,300);
+  };
+  return r;
+}
+function _vozDespiertaProcesarFragmento(texto){
+  if(_vozDespiertaArmada){
+    // Ya se había dicho "Oye, Scout" sola — esta frase entera es ya la
+    // orden, sin tener que repetir la palabra de activación.
+    _vozDespiertaDesarmar();
+    _vozDespiertaLanzarComando(texto);
+    return;
+  }
+  const resto=_vozDetectarPalabraActivacion(texto);
+  if(resto===null) return; // no se ha dicho "Oye, Scout" en este fragmento — se ignora (conversación normal)
+  if(resto) _vozDespiertaLanzarComando(resto); // "Oye Scout, abre el partido..." dicho todo junto
+  else _vozDespiertaArmar(); // solo "Oye, Scout" — se espera la orden en la siguiente frase
+}
+function _vozDespiertaArmar(){
+  _vozDespiertaArmada=true;
+  _vozMostrarEscuchando(); // reutiliza el mismo aviso flotante de "🎙️ Escuchando…"
+  toast('👂 Te escucho — dime el comando');
+  if(_vozDespiertaArmadaTimeout) clearTimeout(_vozDespiertaArmadaTimeout);
+  _vozDespiertaArmadaTimeout=setTimeout(_vozDespiertaDesarmar,VOZ_DESPIERTA_ARMADA_MS);
+}
+function _vozDespiertaDesarmar(){
+  _vozDespiertaArmada=false;
+  if(_vozDespiertaArmadaTimeout){ clearTimeout(_vozDespiertaArmadaTimeout); _vozDespiertaArmadaTimeout=null; }
+  _vozOcultarEscuchando();
+}
+function _vozDespiertaLanzarComando(texto){
+  const limpio=(texto||'').trim();
+  if(!limpio){ toast('👂 Te he oído, pero no he entendido ningún comando',true); return; }
+  _vozAlTerminarDeEscuchar(limpio); // mismo cauce que el botón 🎙️: interpretar → confirmar/desambiguar → ejecutar
+}
+function _vozDespiertaArrancar(){
+  if(!_vozDespiertaActiva||!_vozDespiertaDisponible()) return;
+  if(_vozEscuchando) return;          // el botón de pulsar-para-hablar tiene prioridad — se reanuda solo al terminar
+  if(_vozDespiertaRecognition) return; // ya está en marcha
+  _vozDespiertaRecognition=_vozCrearDespiertaRecognition();
+  try{ _vozDespiertaRecognition.start(); }
+  catch(e){ _vozDespiertaRecognition=null; setTimeout(()=>{ if(_vozDespiertaActiva&&!_vozEscuchando) _vozDespiertaArrancar(); },500); }
+}
+function _vozDespiertaPararInterno(){
+  // Para el reconocedor en marcha SIN apagar el interruptor (lo usa el
+  // botón 🎙️ para no competir por el micrófono con "Oye, Scout" mientras
+  // se usa pulsar-para-hablar — ver onend de _vozCrearRecognition, que es
+  // quien lo reanuda al terminar).
+  if(_vozDespiertaRecognition){
+    try{ _vozDespiertaRecognition.onend=null; _vozDespiertaRecognition.stop(); }catch(e){}
+    _vozDespiertaRecognition=null;
+  }
+  _vozDespiertaDesarmar();
+}
+function _vozGuardarDespiertaActiva(){
+  try{ localStorage.setItem(VOZ_DESPIERTA_KEY,_vozDespiertaActiva?'1':'0'); }catch(e){}
+}
+function _vozActualizarToggleDespierta(){
+  const chk=document.getElementById('cfg-voz-despierta-activa');
+  if(chk) chk.checked=_vozDespiertaActiva;
+  const btn=document.getElementById('btn-voz-despierta');
+  if(btn){
+    btn.classList.toggle('voz-despierta-on',_vozDespiertaActiva);
+    btn.title=_vozDespiertaActiva?'«Oye, Scout» activado — toca para desactivarlo':'«Oye, Scout» desactivado — toca para activarlo';
+  }
+}
+function _vozAlternarDespierta(forzar){
+  if(!_vozDespiertaDisponible()){ toast('Tu navegador no admite comandos de voz — prueba con Chrome o Safari en el móvil',true); _vozActualizarToggleDespierta(); return; }
+  _vozDespiertaActiva=(typeof forzar==='boolean')?forzar:!_vozDespiertaActiva;
+  _vozGuardarDespiertaActiva();
+  _vozActualizarToggleDespierta();
+  if(_vozDespiertaActiva){
+    toast('👂 «Oye, Scout» activado — di esas dos palabras y después tu orden');
+    _vozDespiertaArrancar();
+  }else{
+    toast('👂 «Oye, Scout» desactivado');
+    _vozDespiertaPararInterno();
+  }
 }
 
 // ── Desambiguación por voz — pedido por el usuario: "que lo deduzca o me
