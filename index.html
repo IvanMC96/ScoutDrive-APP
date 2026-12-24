@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title id="page-title">Scoutdrive</title>
-<meta name="app-version" content="2026-12-23-11">
+<meta name="app-version" content="2026-12-23-13">
 
 <!-- ── AUTO-ACTUALIZACIÓN — comprueba si hay una versión más reciente
      publicada (al abrir la app y cada vez que se vuelve a ella tras
@@ -2946,6 +2946,7 @@ body.solo-lectura .ed-panel-form {
   <div id="scout-panel-detalle" style="display:none">
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap">
       <button class="btn b-ghost b-sm" onclick="scoutCambiarSubvista('listas')">← Volver a mis listas</button>
+      <img id="scout-detalle-escudo" alt="" style="width:28px;height:28px;object-fit:contain;display:none" title="">
       <input id="scout-detalle-nombre" style="flex:1;min-width:180px;font-weight:800" onchange="scoutRenombrarListaActual(this.value)">
       <button class="btn b-rojo b-sm" onclick="scoutBorrarListaActual()">🗑 Borrar lista</button>
     </div>
@@ -17104,6 +17105,24 @@ function renderScoutingListaDetalle(){
   const lista=_scoutListaActual();
   const nombreInput=document.getElementById('scout-detalle-nombre');
   if(nombreInput) nombreInput.value=lista?lista.nombre||'':'';
+  // Escudo del club que representa la cuenta logueada — pedido por el
+  // usuario: "que salga el escudo del equipo al que represento... eso lo
+  // vas a saber según la cuenta". El equipo de la cuenta (`u.equipo`) ya
+  // existía en Admin > Cuentas, y `_scoutSession` es el mismo objeto de
+  // usuario que devuelve el login (ver _abrirApp/loginValidar), así que
+  // ya trae ese campo sin tener que tocar el backend (Code.gs) para
+  // nada — basta con leerlo y buscar el escudo ya existente en eDB
+  // (escudoDeEquipoPorNombre, el mismo que usan las fichas/tarjetas). Si
+  // la cuenta no tiene equipo asignado (p.ej. login de administrador sin
+  // club concreto, o el inicio de sesión de reserva sin conexión), o ese
+  // equipo no tiene escudo subido, simplemente no se muestra nada.
+  const escudoImg=document.getElementById('scout-detalle-escudo');
+  if(escudoImg){
+    const equipoRepresentado=(window._scoutSession&&window._scoutSession.equipo||'').trim();
+    const escudo=equipoRepresentado?escudoDeEquipoPorNombre(equipoRepresentado):null;
+    if(escudo){ escudoImg.src=escudo; escudoImg.title=equipoRepresentado; escudoImg.style.display=''; }
+    else{ escudoImg.removeAttribute('src'); escudoImg.title=''; escudoImg.style.display='none'; }
+  }
   const cont=document.getElementById('scout-detalle-jugadores');
   if(!cont||!lista) return;
   if(!lista.jugadores||!lista.jugadores.length){
@@ -22078,6 +22097,62 @@ async function _vedExportarSeleccionSeparados(){
 // libre. Server/IA externa habría significado exponer una clave de API en
 // un archivo HTML público, o tocar el backend (Code.gs) — ambas cosas
 // fuera de lo que se puede hacer aquí.
+//
+// Ronda posterior — navegación genérica por voz: el usuario pidió poder
+// "ir de una sección a otra" sin más ("llévame a la sección goles",
+// "llévame a la sección de partidos"), abrir un partido concreto diciendo
+// su jornada y equipo ("partido jornada 16 de la Azuaga"), y el
+// campograma de un equipo nombrándolo sin más ("campograma del Club
+// Deportivo Azuaga"). Se añadieron: una tabla de alias de sección
+// (`_VOZ_SECCIONES`) con el mismo patrón tolerante que
+// `_VOZ_ALIAS_CATEGORIA` (alias exacto → subcadena → errata leve), un
+// nuevo comando `navegar_seccion` que respeta los mismos permisos que ya
+// aplica el menú lateral a Edición de vídeo/Scouting/Admin, un nuevo
+// comando `partido_jornada` que reutiliza `_numeroJornada` y el mismo
+// patrón de puntuación por palabra que el resto del módulo para resolver
+// "jornada N [de equipo]" contra `pDB`, y "campograma" como alias extra
+// del comando `alineacion_equipo` ya existente (es la misma acción:
+// abrir la ficha del equipo en su pestaña de campograma).
+//
+// Ronda posterior — Scouting (dirección deportiva) por voz: el usuario
+// pidió automatizar "crear lista", abrir una lista ya creada, filtrar
+// por posición ("diga delantero") y añadir/quitar jugadores de la lista
+// ya abierta diciendo su nombre, y que la lista muestre el escudo del
+// club al que representa la cuenta logueada. Se investigó primero (con
+// un subagente Explore) todo el módulo de Scouting, nunca tocado antes
+// por voz: `scoutListas` (variable global, NO `jDB`/`eDB`/`pDB`), cada
+// lista con `{id,ownerEmail,nombre,jugadores:[{jugadorId}],...}` (una
+// referencia por id, no una copia del jugador), `scoutCrearLista`/
+// `scoutAbrirLista`/`scoutAnadirAListaDesdeBuscador`/
+// `scoutQuitarJugadorDeLista`/`scoutBorrarListaActual` ya existentes (se
+// reutilizan tal cual, sin duplicar su lógica), y que `j.pos` es un
+// CATÁLOGO FIJO de cadenas oficiales (`POS_ORDEN_LISTA`), no texto
+// libre — así que "delantero" se puede mapear directamente a sus 1-2
+// cadenas oficiales sin inventar un sistema de categorías aparte. Se
+// acotó con `AskUserQuestion` (2 preguntas, ambas resueltas con la
+// opción recomendada): "selecciono tal, tal, tal" se admite UN jugador
+// por comando (no varios de golpe en la misma frase, más fiable con
+// reconocimiento de voz real — se pulsa el micro otra vez por cada
+// uno), y "abre la lista" sin decir cuál abre la MÁS RECIENTE (la que
+// se actualizó la última vez) en vez de solo avisar.
+//
+// Nuevos comandos: `scout_crear_lista` ("crea una lista [X]"),
+// `scout_abrir_lista` ("abre la lista X" / sin nombre: la más reciente /
+// "ver mis listas": el índice), `scout_filtrar_posicion` ("filtra por
+// delanteros" — exige la palabra "filtra" para no confundirse con la
+// búsqueda normal de jugador, que también admite decir la posición en
+// la misma frase, p.ej. "Sergio Peredo, delantero del Gironense"),
+// `scout_seleccionar_jugador` ("selecciona a X", añade a la lista YA
+// ABIERTA) y `scout_quitar_jugador`/`scout_borrar_lista` ("quita a X de
+// la lista" quita a una persona; "borra la lista", sin nombre
+// reconocible, borra la lista entera — con el mismo modal de
+// confirmación que ya tenía `scoutBorrarListaActual`, no se salta por
+// voz al tratarse de algo que no se puede deshacer). El escudo se
+// resuelve leyendo `window._scoutSession.equipo` (el mismo objeto de
+// usuario que ya devuelve el login, con el mismo campo `equipo` que ya
+// existía en Admin > Cuentas — no hizo falta tocar Code.gs) contra
+// `escudoDeEquipoPorNombre` (ya usado en fichas/tarjetas), mostrado en
+// la cabecera de la ficha de la lista junto al nombre.
 const VOZ_LANG='es-ES';
 const VOZ_VENTANA_CONFIRMACION_MS=2000; // tiempo para cancelar antes de ejecutar
 
@@ -22112,6 +22187,130 @@ const _VOZ_ALIAS_CATEGORIA={
   'defensa de area':'Defensa de área',
   'otra':'Otra','otros':'Otra','sin categoria':'Otra',
 };
+
+// ── Tabla de alias de SECCIÓN (navegación genérica por voz, pedida por
+// el usuario: "llévame a la sección goles", "llévame a la sección de
+// partidos"). Solo las vistas de LISTA tienen sentido aquí — las vistas
+// de ficha individual ("-ed": jugador-ed/equipo-ed/edicion-video-ed)
+// necesitan ya un registro concreto abierto, igual que el menú lateral
+// (renderDrawerSecciones, línea ~5175) tampoco las ofrece como enlace
+// directo. Las claves van normalizadas (sin acentos, minúsculas) con
+// _normalizarBusqueda, mismo criterio que _VOZ_ALIAS_CATEGORIA.
+const _VOZ_SECCIONES=[
+  {id:'inicio',titulo:'Inicio',alias:['inicio','portada','pantalla principal','dashboard','panel principal']},
+  {id:'jugadores-db',titulo:'Jugadores',alias:['jugadores','base de jugadores','base de datos de jugadores']},
+  {id:'equipos-db',titulo:'Equipos',alias:['equipos','clubs','clubes','base de equipos']},
+  {id:'partidos',titulo:'Partidos',alias:['partidos','videoteca de partidos','videoteca']},
+  {id:'goles',titulo:'Goles',alias:['goles']},
+  {id:'edicion-video',titulo:'Edición de vídeo',alias:['edicion de video','edicion de videos','editor de video','proyectos de video']},
+  {id:'edicion-video-buscar',titulo:'Buscador de clips',alias:['buscador de clips','buscador entre partidos','buscador de cortes']},
+  {id:'scouting',titulo:'Scouting',alias:['scouting','seguimiento']},
+  {id:'config',titulo:'Configuración',alias:['configuracion','ajustes']},
+  {id:'admin',titulo:'Administración',alias:['administracion','admin','panel de administracion']},
+];
+// Mismo patrón tolerante que _vozResolverCategoria: alias exacto primero,
+// luego subcadena en cualquier sentido (solo con alias de 4+ letras, para
+// no "colar" coincidencias con palabras sueltas muy cortas), y como
+// último recurso una errata leve si el fragmento es corto.
+function _vozResolverSeccion(fragmento){
+  const frag=_normalizarBusqueda((fragmento||'').trim());
+  if(!frag) return null;
+  for(const s of _VOZ_SECCIONES){ if(s.alias.includes(frag)) return s; }
+  for(const s of _VOZ_SECCIONES){
+    if(s.alias.some(a=>a.length>=4&&(frag.includes(a)||a.includes(frag)))) return s;
+  }
+  if(frag.length<=20){
+    for(const s of _VOZ_SECCIONES){
+      if(s.alias.some(a=>_distanciaEdicion(frag,a,2)<=2)) return s;
+    }
+  }
+  return null;
+}
+// Antes de navegar hay que respetar los mismos permisos que ya aplica el
+// menú lateral (renderDrawerSecciones) para estas 3 secciones
+// condicionales — así la voz no "destapa" una sección que el propio menú
+// no le enseña a este usuario.
+function _vozSeccionPermitida(seccionId){
+  if(seccionId==='edicion-video'||seccionId==='edicion-video-buscar') return puedeVerVideoActual();
+  if(seccionId==='scouting') return puedeVerScoutingActual();
+  if(seccionId==='admin') return esAdminActual();
+  return true;
+}
+
+// ── Scouting por voz — pedido por el usuario: "crear lista y se crea
+// una lista. Le dé o abra la lista y con todos los jugadores que hay,
+// elija... diga delantero, selecciono nombre tal, tal... y pueda también
+// decir eliminar... sacarlo de la lista". `j.pos` NO es texto libre por
+// club — es uno de un catálogo FIJO de cadenas oficiales (POS_ORDEN_LISTA
+// de más arriba, línea ~5970), así que a diferencia de la categoría de
+// clip (que sí varía) aquí se puede mapear cada familia hablada
+// directamente a su (o sus) cadena(s) oficial(es), sin inventar un
+// sistema de "bucket" aparte.
+const _VOZ_SCOUT_ALIAS_POSICION={
+  'portero':['Portero'],'porteros':['Portero'],'guardameta':['Portero'],
+  'central':['Central'],'centrales':['Central'],'defensa central':['Central'],'defensas centrales':['Central'],'defensa':['Central'],'defensas':['Central'],
+  'lateral':['Lateral derecho','Lateral izquierdo'],'laterales':['Lateral derecho','Lateral izquierdo'],
+  'lateral derecho':['Lateral derecho'],'lateral izquierdo':['Lateral izquierdo'],
+  'carrilero':['Lateral derecho','Lateral izquierdo'],'carrileros':['Lateral derecho','Lateral izquierdo'],
+  'mediocentro':['Mediocentro','Mediocentro defensivo','Mediocentro ofensivo'],'mediocentros':['Mediocentro','Mediocentro defensivo','Mediocentro ofensivo'],
+  'centrocampista':['Mediocentro','Mediocentro defensivo','Mediocentro ofensivo'],'centrocampistas':['Mediocentro','Mediocentro defensivo','Mediocentro ofensivo'],
+  'pivote':['Mediocentro defensivo'],'pivotes':['Mediocentro defensivo'],'mediocentro defensivo':['Mediocentro defensivo'],
+  'mediocentro ofensivo':['Mediocentro ofensivo'],'mediapunta':['Mediapunta'],'mediapuntas':['Mediapunta'],'enganche':['Mediapunta'],
+  'extremo':['Extremo derecho','Extremo izquierdo'],'extremos':['Extremo derecho','Extremo izquierdo'],
+  'extremo derecho':['Extremo derecho'],'extremo izquierdo':['Extremo izquierdo'],'banda':['Extremo derecho','Extremo izquierdo'],
+  'delantero':['Delantero centro','Segunda punta'],'delanteros':['Delantero centro','Segunda punta'],
+  'delantero centro':['Delantero centro'],'segunda punta':['Segunda punta'],
+  'ariete':['Delantero centro'],'arietes':['Delantero centro'],'punta':['Delantero centro','Segunda punta'],'puntas':['Delantero centro','Segunda punta'],
+  'nueve':['Delantero centro'],
+};
+// Mismo patrón tolerante que _vozResolverCategoria/_vozResolverSeccion:
+// alias exacto → subcadena en cualquier sentido → errata leve. Devuelve
+// SIEMPRE un array de 1 o más cadenas oficiales (nunca una sola cadena
+// suelta), porque varias familias habladas ("delantero", "lateral"...)
+// cubren 2 posiciones oficiales distintas (derecho/izquierdo, centro/
+// segunda punta) — _vozEjecutarAccion decide cuál de ellas usar de
+// verdad para el filtro (ver caso 'scout_filtrar_posicion').
+function _vozResolverPosicionScouting(fragmento){
+  const frag=_normalizarBusqueda((fragmento||'').trim());
+  if(!frag) return null;
+  if(_VOZ_SCOUT_ALIAS_POSICION[frag]) return _VOZ_SCOUT_ALIAS_POSICION[frag];
+  for(const clave of Object.keys(_VOZ_SCOUT_ALIAS_POSICION)){
+    if(frag.includes(clave)||clave.includes(frag)) return _VOZ_SCOUT_ALIAS_POSICION[clave];
+  }
+  if(frag.length<=20){
+    for(const clave of Object.keys(_VOZ_SCOUT_ALIAS_POSICION)){
+      if(_distanciaEdicion(frag,clave,2)<=2) return _VOZ_SCOUT_ALIAS_POSICION[clave];
+    }
+  }
+  return null;
+}
+// Fuzzy-match de un nombre de lista de seguimiento dicho por voz contra
+// las listas YA EXISTENTES del usuario (mismo patrón de puntuación por
+// palabra que _vozBuscarMejorEquipo/_vozBuscarMejorProyectoVideo). Nunca
+// mira la lista reservada de "Descartados" (_scoutListasVisibles ya la
+// excluye), para que la voz no pueda abrirla/tocarla como si fuera una
+// lista de seguimiento normal.
+function _vozScoutBuscarMejorLista(texto){
+  const q=_normalizarBusqueda(texto||'');
+  if(!q) return null;
+  const listas=_scoutListasVisibles();
+  if(!listas.length) return null;
+  let mejor=null,mejorPuntos=-1;
+  const palabrasQuery=q.split(/\s+/).filter(Boolean);
+  listas.forEach(l=>{
+    const nombre=_normalizarBusqueda(l.nombre||'');
+    if(!nombre) return;
+    let puntos=0;
+    if(nombre.includes(q)||q.includes(nombre)) puntos=2;
+    else{
+      const palabrasNombre=nombre.split(/\s+/).filter(Boolean);
+      palabrasQuery.forEach(pq=>{ if(palabrasNombre.includes(pq)) puntos+=1; else if(palabrasNombre.some(pn=>_palabraParecida(pq,pn))) puntos+=0.6; });
+    }
+    if(puntos>mejorPuntos){ mejor=l; mejorPuntos=puntos; }
+  });
+  return mejorPuntos>=0.6?mejor:null;
+}
+
 // Intenta reconocer una categoría dentro de un fragmento de frase — primero
 // por el alias exacto normalizado, luego probando cada categoría/alias
 // como SUBCADENA del fragmento (para frases con palabras de más
@@ -22183,6 +22382,39 @@ function _vozInterpretarComando(textoOriginal){
       resumen:categoria?('Crear clip ahora — categoría «'+categoria+'»'):'Crear clip ahora (sin categoría todavía)',
     };
   }
+  // "Llévame a la sección de goles" / "ve a partidos" / "ir a jugadores" /
+  // "abre la sección de equipos" — navegación GENÉRICA a cualquier
+  // pantalla de primer nivel, pedida explícitamente por el usuario: "que
+  // yo pueda ir de una sección a otra mediante mi voz... llévame a la
+  // sección goles... que me lleve a la sección de partidos". Se mira
+  // ANTES que "abre un partido/proyecto" (dos líneas más abajo), porque
+  // si no, "abre la sección de edición de vídeo" caería ahí por error (la
+  // palabra "vídeo" también dispara ese comando). Dos disparadores, de
+  // más a menos fiable: (1) se dice explícitamente "sección"/
+  // "apartado"/"pantalla" — muy poco ambiguo, basta con que el resto
+  // reconozca una sección cualquiera; (2) solo un verbo de movimiento
+  // ("llévame"/"ve"/"ir"/"anda"/"navega"/"entra"...) sin esa palabra —
+  // aquí se exige que, tras quitar el verbo y los conectores, lo que
+  // quede sea EXACTAMENTE uno de los alias de sección (no solo que lo
+  // contenga), para no confundir "llévame a Sergio Peredo" (un jugador,
+  // comando ya existente) con una sección por una coincidencia parcial.
+  {
+    const tieneSeccion=/\b(seccion|apartado|pantalla)\b/.test(norm);
+    const verboMovimiento=/\b(llevame|lleva|lleve|vete|ve|ir|anda|navega|entra|muestrame|ensename)\b/.test(norm);
+    if(tieneSeccion||verboMovimiento){
+      let resto=norm
+        .replace(/\b(que me|llevame|lleva|lleve|vete|ve|ir|anda|navega|entra|muestrame|ensename|abre|abrir|accede)\b/g,' ')
+        .replace(/\b(seccion|apartado|pantalla)\b/g,' ')
+        .replace(/\b(a la|de la|al|del|a|de|la|el)\b/g,' ');
+      resto=resto.replace(/\s+/g,' ').trim();
+      if(resto){
+        const seccion=_vozResolverSeccion(resto);
+        if(seccion&&(tieneSeccion||seccion.alias.includes(resto))){
+          return {accion:'navegar_seccion',seccionId:seccion.id,resumen:'Ir a la sección «'+seccion.titulo+'»'};
+        }
+      }
+    }
+  }
   if(/\b(abre|abrir)\b/.test(norm)&&/\b(partido|proyecto|video|vídeo)\b/.test(norm)){
     const resto=_vozQuitarRelleno(texto.replace(/.*?\b(abre|abrir)\b/i,'').replace(/\b(el|un|contra el|contra|partido|proyecto|video|vídeo)\b/gi,' '));
     return {accion:'abrir_partido',nombre:resto,resumen:'Abrir el partido «'+resto+'»'};
@@ -22211,6 +22443,73 @@ function _vozInterpretarComando(textoOriginal){
     // encontrado ningún jugador ni equipo" ahí sería un mensaje
     // confuso para lo que claramente era un intento de recategorizar.
     return categoria?{accion:'recategorizar_corte',categoria,resumen:'Cambiar la categoría del último clip a «'+categoria+'»'}:null;
+  }
+
+  // ── Scouting por voz — pedido por el usuario: "crear lista y se crea
+  // una lista. Le dé o abra la lista y con todos los jugadores que hay,
+  // elija... diga delantero, selecciono nombre tal, tal... y pueda
+  // también decir eliminar... sacarlo de la lista".
+
+  // "crea una lista [de/llamada X]" / "nueva lista [X]" — el nombre es
+  // opcional: si no se dice ninguno, _vozEjecutarAccion genera uno con
+  // la fecha/hora (igual de válido que escribir algo a mano y pulsar
+  // "➕ Nueva lista", que tampoco exige un formato concreto).
+  if(/\b(crea|crear|nueva)\b/.test(norm)&&/\blistas?\b/.test(norm)){
+    const resto=_vozQuitarRelleno(norm.replace(/\b(crea|crear|nueva|una|un|listas?|llamada|que se llame|con el nombre|de seguimiento|para)\b/g,' '));
+    return {accion:'scout_crear_lista',nombre:resto,resumen:resto?('Crear una lista nueva llamada «'+resto+'»'):'Crear una lista nueva'};
+  }
+
+  // "abre la lista Extremos LNFS" (una lista concreta) / "abre la lista"
+  // a secas (sin nombre: la más reciente) / "ver mis listas" (plural,
+  // sin nombre: el índice de listas, no abre ninguna en concreto).
+  if(/\b(abre|abrir|ver|ensename|muestrame)\b/.test(norm)&&/\blistas?\b/.test(norm)){
+    const resto=_vozQuitarRelleno(norm.replace(/\b(abre|abrir|ver|ensename|muestrame|la|las|mis|mi|listas?|de seguimiento)\b/g,' '));
+    const esIndice=!resto&&/\blistas\b/.test(norm)&&!/\blista\b/.test(norm);
+    return {
+      accion:'scout_abrir_lista',nombre:resto,indice:esIndice,
+      resumen:resto?('Abrir la lista «'+resto+'»'):(esIndice?'Ver mis listas':'Abrir la lista más reciente'),
+    };
+  }
+
+  // "filtra por delanteros" / "filtra mediocentros" — se exige la
+  // palabra "filtra/filtrar" (no se usa en ningún otro comando) para no
+  // confundirse con la búsqueda normal de jugador, que también admite
+  // decir la posición dentro de la propia frase (p.ej. "Sergio Peredo,
+  // delantero del Gironense" ya funciona sin decir "filtra").
+  if(/\bfiltr(a|ar)\b/.test(norm)){
+    const resto=_vozQuitarRelleno(norm.replace(/\b(filtra|filtrar|por|jugadores|posicion|posiciones|de|en scouting|en la lista|lista)\b/g,' '));
+    const posiciones=_vozResolverPosicionScouting(resto);
+    return posiciones?{accion:'scout_filtrar_posicion',posiciones,resumen:'Filtrar por posición: «'+posiciones.join(' / ')+'»'}:null;
+  }
+
+  // "selecciona a Fulano" / "selecciono a Fulano" / "incluye a Fulano en
+  // la lista" / "añade a Fulano a la lista" / "mete a Fulano" — añade un
+  // jugador a la lista YA ABIERTA (uno por comando, no varios de golpe:
+  // más fiable con reconocimiento de voz real).
+  if(/\b(selecciona|seleccion|seleccionar|incluye|incluir|anade|anadir|agrega|agregar|mete|meter)\b/.test(norm)){
+    // OJO orden: las frases de 2-3 palabras ("a la lista"...) van ANTES
+    // que sus componentes sueltos ("a"/"al") en la alternancia — si no,
+    // el motor de regex preferiría la alternativa más corta por ir
+    // listada antes (la primera que encaja en esa posición gana, no la
+    // más larga), dejando sin quitar un "la lista" suelto al final.
+    const resto=_vozQuitarRelleno(norm.replace(/\b(selecciona|seleccion|seleccionar|incluye|incluir|anade|anadir|agrega|agregar|mete|meter|nombre|jugador|en la lista|a la lista|en esta lista|para la lista|a|al)\b/g,' '));
+    if(resto) return {accion:'scout_seleccionar_jugador',nombre:resto,resumen:'Añadir a «'+resto+'» a la lista abierta'};
+  }
+
+  // "quita a Fulano de la lista" / "elimina a Fulano" / "sácalo de la
+  // lista" — quita a UN jugador de la lista ya abierta (no la lista
+  // entera: eso es "borra la lista", justo debajo, y solo se prueba si
+  // esta frase no reconoce ningún nombre de jugador tras los conectores).
+  if(/\b(quita|quitar|elimina|eliminar|saca|sacar|borra|borrar)\b/.test(norm)&&/\ba\b/.test(norm)){
+    const resto=_vozQuitarRelleno(norm.replace(/\b(quita|quitar|elimina|eliminar|saca|sacar|borra|borrar|de la lista|de esta lista|de aqui|la lista|lista|a|al)\b/g,' '));
+    if(resto) return {accion:'scout_quitar_jugador',nombre:resto,resumen:'Quitar a «'+resto+'» de la lista abierta'};
+  }
+
+  // "borra la lista" / "borra esta lista" / "elimina la lista actual" —
+  // SOLO llega aquí si la comprobación de arriba no ha reconocido ningún
+  // nombre de jugador (si no, habría devuelto ya scout_quitar_jugador).
+  if(/\b(borra|borrar|elimina|eliminar)\b/.test(norm)&&/\blista\b/.test(norm)){
+    return {accion:'scout_borrar_lista',resumen:'Borrar la lista abierta'};
   }
 
   // ── Lo que sigue son los comandos añadidos cuando el usuario pidió
@@ -22244,6 +22543,31 @@ function _vozInterpretarComando(textoOriginal){
     if(resto) return {accion:'listar_plantilla',equipo:resto,resumen:'Ver la plantilla de «'+resto+'»'};
   }
 
+  // "partido jornada 16" (sin nombrar equipo) → navega a Partidos
+  // filtrado por esa jornada, para ver TODOS los partidos de esa jornada
+  // (lista). "partido jornada 16 de la Azuaga" (con equipo) → busca ESE
+  // partido en concreto y lo abre directamente. Pedido explícitamente por
+  // el usuario: "que le diga partido jornada 16 y me lleve a los
+  // partidos de esa jornada. Partido jornada 16 de la Zuaga... y me
+  // lleve a ese partido". Se exige la palabra "partido(s)" explícita (no
+  // basta con decir "jornada 16" a secas) y se comprueba ANTES que el
+  // dorsal/alineación — si no, "partido jornada 16 de la Azuaga" caería
+  // por error en el dorsal (su regex también acepta "16 de la..." sin
+  // más) o, si se dijera junto a "alineación", en ese otro comando.
+  {
+    const mJornadaPartido=norm.match(/\bjornada\s*(\d+)\b/);
+    if(mJornadaPartido&&/\bpartidos?\b/.test(norm)){
+      let resto=norm.replace(/\bpartidos?\b/g,' ').replace(/\bjornada\s*\d+\b/,' ');
+      resto=_vozQuitarRelleno(resto.replace(/\b(de la|del|de|el|la)\b/gi,' '));
+      return {
+        accion:'partido_jornada',
+        jornada:mJornadaPartido[1],
+        equipo:resto,
+        resumen:resto?('Abrir el partido de la jornada '+mJornadaPartido[1]+' de «'+resto+'»'):('Ver los partidos de la jornada '+mJornadaPartido[1]),
+      };
+    }
+  }
+
   // "el 9 del Betis" / "número 7 del Gironense" / "dorsal 4 del Betis" —
   // busca un jugador por dorsal (campo j.dor) + equipo, en vez de por
   // nombre. Exige un número corto (1-2 dígitos, ningún dorsal real tiene
@@ -22259,10 +22583,12 @@ function _vozInterpretarComando(textoOriginal){
 
   // "alineación del Betis" / "última alineación del Gironense" / "once
   // titular del Betis en la jornada 5" / "alineación del Betis en
-  // 2023-24".
-  if(/\b(alineacion(es)?|once titular|titulares)\b/.test(norm)&&/\b(del|de la|de)\b/.test(norm)){
+  // 2023-24" / "campograma del Club Deportivo Azuaga" (pedido también
+  // esta ronda: "campograma" sin más es otra forma habitual de pedir lo
+  // mismo, así que comparte el mismo disparador/acción).
+  if(/\b(alineacion(es)?|once titular|titulares|campograma)\b/.test(norm)&&/\b(del|de la|de)\b/.test(norm)){
     const mJornada=norm.match(/\bjornada\s*(\d+)\b/);
-    let resto=norm.replace(/\b(alineacion(es)?|once titular|titulares)\b/g,' ');
+    let resto=norm.replace(/\b(alineacion(es)?|once titular|titulares|campograma)\b/g,' ');
     if(mJornada) resto=resto.replace(new RegExp('jornada\\s*'+mJornada[1]),' ');
     const temporada=_vozExtraerFragmentoTemporada(resto);
     if(temporada) resto=resto.replace(temporada.fragmentoOriginal,' ');
@@ -22406,6 +22732,30 @@ function _vozBuscarJugadorPorDorsal(dorsal,equipoTexto){
   return mejor||candidatos[0];
 }
 
+// Busca, dentro de una lista YA filtrada de candidatos de pDB (p.ej. los
+// partidos de una jornada concreta — ver _vozEjecutarAccion, caso
+// 'partido_jornada'), el que mejor encaja con un nombre de equipo dicho
+// por voz — puntuando por palabra en el combinado local+visitante, mismo
+// patrón que _vozBuscarMejorEquipo/_vozBuscarJugadorPorDorsal. Devuelve
+// null si no hay ningún candidato razonable (no "adivina" un partido
+// cualquiera de la jornada cuando el equipo dicho no aparece en ninguno).
+function _vozBuscarMejorPartido(candidatos,equipoTexto){
+  const equipoQ=_normalizarBusqueda(equipoTexto||'');
+  if(!equipoQ||!candidatos||!candidatos.length) return null;
+  const palabrasQuery=equipoQ.split(/\s+/).filter(Boolean);
+  if(!palabrasQuery.length) return null;
+  let mejor=null,mejorPuntos=-1;
+  candidatos.forEach(p=>{
+    const combinado=_normalizarBusqueda([p.local,p.visitante].filter(Boolean).join(' '));
+    if(!combinado) return;
+    const palabrasCandidato=combinado.split(/\s+/).filter(Boolean);
+    let puntos=0;
+    palabrasQuery.forEach(pq=>{ if(palabrasCandidato.includes(pq)) puntos+=1; else if(palabrasCandidato.some(pc=>_palabraParecida(pq,pc))) puntos+=0.6; });
+    if(puntos>mejorPuntos){ mejor=p; mejorPuntos=puntos; }
+  });
+  return mejorPuntos>=1?mejor:null;
+}
+
 // ── Antes de tratar una frase suelta como "búsqueda de jugador", hay que
 // comprobar que de verdad menciona el NOMBRE o APELLIDOS de alguien —
 // porque _vozBuscarMejorJugador (justo debajo) también puntúa por
@@ -22432,13 +22782,19 @@ function _vozAlgunaPalabraCoincideNombreJugador(texto){
 // delantero del Gironense" desempata solo con las palabras ya disponibles
 // en el modelo de datos (sin necesidad de un parser de equipo/posición
 // aparte): un homónimo en otro equipo o en otra posición puntúa menos.
-function _vozBuscarMejorJugador(texto){
+// `candidatos` es opcional — por defecto toda la plantilla (menos bajas),
+// igual que antes; Scouting lo usa para restringir la búsqueda a los
+// jugadores que el usuario puede ver de verdad (misma liga permitida que
+// ya aplica el propio buscador manual de Scouting — ver
+// _vozScoutBuscarJugadorVisible), para que la voz no pueda "colar" a la
+// lista a alguien de una liga a la que ese usuario no tiene acceso.
+function _vozBuscarMejorJugador(texto,candidatos){
   const q=_normalizarBusqueda(texto||'');
   if(!q) return null;
   const palabrasQuery=q.split(/\s+/).filter(Boolean);
   if(!palabrasQuery.length) return null;
   let mejor=null,mejorPuntos=-1;
-  (jDB||[]).filter(j=>!j._bajaPlantilla).forEach(j=>{
+  (candidatos||(jDB||[]).filter(j=>!j._bajaPlantilla)).forEach(j=>{
     const combinado=_normalizarBusqueda([j.nom,j.ape,j.pos,j.club].filter(Boolean).join(' '));
     if(!combinado) return;
     const palabrasCandidato=combinado.split(/\s+/).filter(Boolean);
@@ -22464,6 +22820,24 @@ function _vozBuscarMejorJugador(texto){
   // Exige al menos una palabra reconocida de verdad (no solo coincidencias
   // flojas) para no "adivinar" un jugador con un texto que no pega nada.
   return mejorPuntos>=1?mejor:null;
+}
+// Mismo filtro de liga permitida que ya aplica el buscador MANUAL de
+// Scouting (renderScouting/_scoutPoblarFiltros) — se reutiliza aquí para
+// que "selecciona a Fulano" por voz no pueda añadir a la lista a un
+// jugador de una liga que este usuario no tiene permiso de ver.
+function _vozScoutBuscarJugadorVisible(texto){
+  const visibles=(jDB||[]).filter(j=>!j._bajaPlantilla&&usuarioPuedeVerLiga(ligaDeEquipoPorNombre(j.club)));
+  return _vozBuscarMejorJugador(texto,visibles);
+}
+// Para "quita/elimina/saca a Fulano [de la lista]": restringe la
+// búsqueda a los jugadores que YA ESTÁN en la lista abierta — así
+// "Fulano" no tiene que distinguirse de ningún homónimo que no esté
+// siquiera en esta lista, y de paso solo puede quitarse a quien ya está.
+function _vozScoutBuscarJugadorEnLista(texto,lista){
+  if(!lista||!Array.isArray(lista.jugadores)||!lista.jugadores.length) return null;
+  const idsEnLista=new Set(lista.jugadores.map(e=>e.jugadorId));
+  const candidatos=(jDB||[]).filter(j=>idsEnLista.has(j.id));
+  return _vozBuscarMejorJugador(texto,candidatos);
 }
 function _vozBuscarMejorProyectoVideo(texto){
   const q=_normalizarBusqueda(texto||'');
@@ -22593,6 +22967,11 @@ function _vozEjecutarAccion(comando){
       toast('🔀 Último clip movido de «'+categoriaAnterior+'» a «'+comando.categoria+'»');
       return;
     }
+    case 'navegar_seccion': {
+      if(!_vozSeccionPermitida(comando.seccionId)){ toast('No tienes acceso a esa sección',true); return; }
+      navTo(comando.seccionId);
+      return;
+    }
     case 'abrir_partido': {
       const proyecto=_vozBuscarMejorProyectoVideo(comando.nombre);
       if(!proyecto){ toast('No he encontrado ningún partido con ese nombre',true); return; }
@@ -22701,6 +23080,124 @@ function _vozEjecutarAccion(comando){
       editE(equipo.id);
       edTabSwitch('e','campograma');
       campogramaSeleccionarJornada(jornadaElegida);
+      return;
+    }
+    case 'partido_jornada': {
+      const numJornada=parseInt(comando.jornada,10);
+      const candidatos=pDB.filter(p=>usuarioPuedeVerPartido(p)&&_numeroJornada(p.jornada)===numJornada);
+      if(!candidatos.length){ toast('No he encontrado ningún partido de la jornada '+comando.jornada,true); return; }
+      navTo('partidos');
+      // Hay que rellenar antes los <option> del desplegable de jornada con
+      // el valor EXACTO que hay guardado en pDB (_actualizarFiltrosPartidos) —
+      // si no, asignar selJ.value más abajo no "cuadraría" con ningún
+      // <option> todavía existente (p.ej. la primera vez que se entra en
+      // Partidos desde la voz, sin haber abierto antes esta sección a
+      // mano) y el navegador lo ignoraría en silencio, dejando el filtro
+      // vacío.
+      _actualizarFiltrosPartidos();
+      const selJ=document.getElementById('p-fil-jornada');
+      const selE=document.getElementById('p-fil-equipo');
+      const buscar=document.getElementById('p-buscar');
+      if(!comando.equipo){
+        // Sin equipo: solo deja la lista filtrada por esa jornada, para
+        // ver TODOS los partidos que se jugaron entonces — pedido
+        // explícitamente: "partido jornada 16... me lleve a los partidos
+        // de esa jornada".
+        if(selJ) selJ.value=candidatos[0].jornada;
+        if(selE) selE.value='';
+        if(buscar) buscar.value='';
+        renderPartidos();
+        toast('📅 Mostrando los partidos de la jornada '+comando.jornada);
+        return;
+      }
+      // Con equipo: busca ESE partido en concreto y lo abre directamente
+      // (su vídeo si tiene, o su ficha de edición si no — ver
+      // verPartido), además de dejar la lista de abajo ya filtrada por
+      // esa jornada.
+      const partido=_vozBuscarMejorPartido(candidatos,comando.equipo);
+      if(!partido){ toast('No he encontrado ningún partido de la jornada '+comando.jornada+' de «'+comando.equipo+'»',true); return; }
+      if(selJ) selJ.value=partido.jornada;
+      if(selE) selE.value='';
+      if(buscar) buscar.value='';
+      renderPartidos();
+      verPartido(partido.id);
+      return;
+    }
+    case 'scout_crear_lista': {
+      if(!puedeVerScoutingActual()){ toast('No tienes acceso a Scouting',true); return; }
+      navTo('scouting');
+      scoutCambiarSubvista('listas');
+      // Sin nombre dicho: se genera uno con la fecha/hora — igual de
+      // válido que escribir cualquier cosa a mano y pulsar "➕ Nueva
+      // lista" (esa función tampoco exige ningún formato concreto).
+      const ahora=new Date();
+      const nombre=comando.nombre||('Lista '+ahora.toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit'})+' '+ahora.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}));
+      const input=document.getElementById('scout-lista-nueva-nombre');
+      if(input) input.value=nombre;
+      scoutCrearLista();
+      return;
+    }
+    case 'scout_abrir_lista': {
+      if(!puedeVerScoutingActual()){ toast('No tienes acceso a Scouting',true); return; }
+      navTo('scouting');
+      if(comando.indice){ scoutCambiarSubvista('listas'); return; }
+      const listasVisibles=_scoutListasVisibles();
+      if(!listasVisibles.length){ toast('Todavía no tienes ninguna lista — di «crea una lista» primero',true); scoutCambiarSubvista('listas'); return; }
+      let lista=null;
+      if(comando.nombre){
+        lista=_vozScoutBuscarMejorLista(comando.nombre);
+        if(!lista){ toast('No he encontrado ninguna lista llamada «'+comando.nombre+'»',true); return; }
+      }else{
+        // Sin nombre dicho: la lista que se actualizó la última vez —
+        // normalmente la que se está usando en ese momento.
+        lista=[...listasVisibles].sort((a,b)=>(b.fechaActualizacion||'').localeCompare(a.fechaActualizacion||''))[0];
+      }
+      scoutAbrirLista(lista.id);
+      return;
+    }
+    case 'scout_filtrar_posicion': {
+      if(!puedeVerScoutingActual()){ toast('No tienes acceso a Scouting',true); return; }
+      navTo('scouting');
+      scoutCambiarSubvista('buscador');
+      const jDBVisible=jDB.filter(j=>!j._bajaPlantilla&&usuarioPuedeVerLiga(ligaDeEquipoPorNombre(j.club)));
+      const posicionesDisponibles=new Set(jDBVisible.map(j=>j.pos).filter(Boolean));
+      // "Delantero" cubre 2 cadenas oficiales distintas (centro/segunda
+      // punta) — se usa la que de verdad tenga jugadores entre los
+      // visibles; si ninguna tiene (plantilla vacía de esa familia), se
+      // usa la primera igualmente y que el buscador salga vacío (mismo
+      // comportamiento que si se eligiera a mano en el desplegable).
+      const elegida=comando.posiciones.find(p=>posicionesDisponibles.has(p))||comando.posiciones[0];
+      const selPos=document.getElementById('scout-fil-pos');
+      if(selPos) selPos.value=elegida;
+      _scoutActualizarFiltroPerfil();
+      renderScoutingBuscador();
+      const otras=comando.posiciones.filter(p=>p!==elegida);
+      toast('🔍 Filtrado por «'+elegida+'»'+(otras.length?' (también existe «'+otras.join('», «')+'» — dilo exactamente si quieres esa)':''));
+      return;
+    }
+    case 'scout_seleccionar_jugador': {
+      if(!puedeVerScoutingActual()){ toast('No tienes acceso a Scouting',true); return; }
+      const lista=_scoutListaActual();
+      if(!lista){ toast('Abre o crea antes una lista para poder añadir jugadores',true); return; }
+      const jugador=_vozScoutBuscarJugadorVisible(comando.nombre);
+      if(!jugador){ toast('No he encontrado a ningún jugador con ese nombre',true); return; }
+      scoutAnadirAListaDesdeBuscador(jugador.id,lista.id);
+      return;
+    }
+    case 'scout_quitar_jugador': {
+      if(!puedeVerScoutingActual()){ toast('No tienes acceso a Scouting',true); return; }
+      const lista=_scoutListaActual();
+      if(!lista){ toast('Abre antes una lista para poder quitar jugadores',true); return; }
+      const jugador=_vozScoutBuscarJugadorEnLista(comando.nombre,lista);
+      if(!jugador){ toast('No he encontrado a ningún jugador con ese nombre en esta lista',true); return; }
+      scoutQuitarJugadorDeLista(jugador.id);
+      return;
+    }
+    case 'scout_borrar_lista': {
+      if(!puedeVerScoutingActual()){ toast('No tienes acceso a Scouting',true); return; }
+      const lista=_scoutListaActual();
+      if(!lista){ toast('No hay ninguna lista abierta para borrar',true); return; }
+      scoutBorrarListaActual();
       return;
     }
   }
