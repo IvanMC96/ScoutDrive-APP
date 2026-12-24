@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title id="page-title">Scoutdrive</title>
-<meta name="app-version" content="2026-12-23-13">
+<meta name="app-version" content="2026-12-24-14">
 
 <!-- ── AUTO-ACTUALIZACIÓN — comprueba si hay una versión más reciente
      publicada (al abrir la app y cada vez que se vuelve a ella tras
@@ -1543,6 +1543,18 @@ body.solo-lectura .ed-panel-form {
 <div class="voz-aviso voz-confirmacion" id="voz-confirmacion" style="display:none">
   <span id="voz-confirmacion-texto"></span>
   <button class="btn b-ghost b-sm" onclick="_vozCancelarAccionPendiente()">✕ Cancelar</button>
+</div>
+<!-- ── Aviso de DESAMBIGUACIÓN — pedido por el usuario: "que lo deduzca
+     o me pregunte si duda". Cuando dos o más candidatos (jugador, equipo,
+     partido, lista...) quedan muy cerca en puntuación, en vez de adivinar
+     uno solo se muestra este aviso con un botón por candidato — tocar uno
+     ejecuta esa opción; "Cancelar" no hace nada, igual que con la
+     confirmación normal. Ver _vozMostrarDesambiguacion/_vozElegirOpcion
+     más abajo (bloque de scripts). ── -->
+<div class="voz-aviso voz-confirmacion voz-desambiguacion" id="voz-desambiguacion" style="display:none;flex-direction:column;align-items:stretch">
+  <span id="voz-desambiguacion-texto"></span>
+  <div id="voz-desambiguacion-opciones" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px"></div>
+  <button class="btn b-ghost b-sm" style="align-self:flex-end;margin-top:4px" onclick="_vozCancelarDesambiguacion()">✕ Cancelar</button>
 </div>
 
 <!-- ── MENÚ LATERAL ("3 rayas") — acceso rápido a secciones y clubes ── -->
@@ -22284,33 +22296,112 @@ function _vozResolverPosicionScouting(fragmento){
   }
   return null;
 }
+// ══════════════════════════════════════════════════════════════════
+// MOTOR GENÉRICO DE PUNTUACIÓN Y DESAMBIGUACIÓN — pedido por el usuario:
+// "que entienda todo lo que diga... que lo deduzca o me pregunte si
+// duda". Hasta esta ronda, cada buscador difuso (jugador/equipo/
+// partido/lista/proyecto de vídeo) tenía su propio bucle que se quedaba
+// SIEMPRE con un único "mejor" candidato — un empate real (dos "Sergio
+// Peredo" con la misma puntuación) se resolvía en silencio por un
+// desempate arbitrario (nombre combinado más corto), sin que el usuario
+// se enterara de que había más de uno. Se extrae aquí el bucle de
+// puntuación por palabra (común a todos ellos) en una única función
+// (`_vozPuntuarCandidatos`), que ahora devuelve TODOS los candidatos
+// puntuados y ordenados — no solo el mejor — para que cada sitio que la
+// usa pueda, si quiere, detectar que hay una duda real entre 2-3
+// candidatos muy cerca en puntuación y preguntar (`_vozResolverConDuda`)
+// en vez de adivinar. Las funciones `_vozBuscarMejorXXX` ya existentes
+// (usadas en bastantes sitios ya probados) se reescriben para apoyarse
+// en este motor común pero SIGUEN devolviendo un único resultado, con
+// EXACTAMENTE el mismo comportamiento de antes — nada de lo que ya
+// funcionaba cambia salvo que ahora, además, hay una función hermana
+// "...CandidatosOrdenados" disponible para quien quiera preguntar.
+//
+// `textoDeItem(item)` da el texto combinado contra el que puntuar cada
+// candidato. `opts.substringBonus` reproduce el patrón más simple de
+// _vozBuscarMejorProyectoVideo/_vozScoutBuscarMejorLista (2 puntos si el
+// texto buscado y el candidato se contienen entre sí, en vez de puntuar
+// por palabra) — ambas variantes ya convivían en el código antes de esta
+// ronda, así que se conservan tal cual. `opts.sinDesempatePorLongitud`
+// desactiva el desempate "gana el más corto" (esas dos mismas funciones
+// tampoco lo tenían): en caso de empate exacto, se queda el PRIMERO en
+// el orden original (JS garantiza sort estable), igual que antes.
+function _vozPuntuarCandidatos(textoQuery,items,textoDeItem,opts){
+  opts=opts||{};
+  const q=_normalizarBusqueda(textoQuery||'');
+  if(!q) return [];
+  const palabrasQuery=q.split(/\s+/).filter(Boolean);
+  if(!palabrasQuery.length) return [];
+  const resultado=(items||[]).map(item=>{
+    const combinado=_normalizarBusqueda(textoDeItem(item)||'');
+    if(!combinado) return null;
+    let puntos=0;
+    if(opts.substringBonus&&(combinado.includes(q)||q.includes(combinado))){
+      puntos=2;
+    }else{
+      const palabrasCandidato=combinado.split(/\s+/).filter(Boolean);
+      palabrasQuery.forEach(pq=>{
+        // opts.soloFuzzy: variante ya existente (proyectos de vídeo) que
+        // nunca puntúa +1 por palabra exacta, solo +0.6 vía _palabraParecida
+        // (que igualmente reconoce una coincidencia exacta, solo que con
+        // menos peso) — se conserva tal cual, no es un error a corregir.
+        if(!opts.soloFuzzy&&palabrasCandidato.includes(pq)) puntos+=1;
+        else if(palabrasCandidato.some(pc=>_palabraParecida(pq,pc))) puntos+=0.6;
+      });
+    }
+    return {item,puntos,len:combinado.length};
+  }).filter(Boolean);
+  resultado.sort((a,b)=>b.puntos-a.puntos||(opts.sinDesempatePorLongitud?0:a.len-b.len));
+  return resultado;
+}
+// De una lista YA ordenada (ver _vozPuntuarCandidatos), decide si hay
+// AMBIGÜEDAD real: el mejor candidato tiene que superar el umbral de
+// aceptación, Y tiene que haber al menos otro candidato a MENOS DE 1
+// PUNTO de él (es decir, a menos de lo que vale una sola palabra más
+// reconocida) — un ganador claro (varias palabras de ventaja) nunca
+// cuenta como duda. Devuelve null si no hay duda, o hasta 3 candidatos
+// (los más cercanos al mejor) si hay que preguntar.
+function _vozCandidatosAmbiguos(ordenados,umbralAceptacion){
+  if(!ordenados||ordenados.length<2) return null;
+  const mejor=ordenados[0];
+  if(mejor.puntos<umbralAceptacion) return null;
+  const cercanos=ordenados.filter(c=>c.puntos>=umbralAceptacion&&(mejor.puntos-c.puntos)<1);
+  return cercanos.length>=2?cercanos.slice(0,3):null;
+}
+// Punto único usado por TODOS los comandos que resuelven un nombre dicho
+// por voz contra varios candidatos posibles. Si hay un único candidato
+// claro (o ninguno), se comporta EXACTAMENTE como antes de esta ronda:
+// llama a `continuar` con ese resultado (o con null, dejando que el
+// propio caso del switch muestre su aviso de "no encontrado" de
+// siempre). Si hay 2-3 candidatos muy cerca entre sí, en vez de adivinar
+// uno se muestra el aviso de voz con un botón por candidato (ver
+// _vozMostrarDesambiguacion) y `continuar` se pospone hasta que se
+// toque uno — o no se llama nunca, si se cancela.
+function _vozResolverConDuda(ordenados,umbralAceptacion,etiquetaFn,continuar){
+  const ambiguos=_vozCandidatosAmbiguos(ordenados,umbralAceptacion);
+  if(ambiguos){
+    _vozMostrarDesambiguacion(
+      '¿Cuál de estos? Toca el que quieras:',
+      ambiguos.map(c=>({label:etiquetaFn(c.item),ejecutar:()=>continuar(c.item)})),
+    );
+    return;
+  }
+  const mejor=(ordenados.length&&ordenados[0].puntos>=umbralAceptacion)?ordenados[0].item:null;
+  continuar(mejor);
+}
 // Fuzzy-match de un nombre de lista de seguimiento dicho por voz contra
 // las listas YA EXISTENTES del usuario (mismo patrón de puntuación por
 // palabra que _vozBuscarMejorEquipo/_vozBuscarMejorProyectoVideo). Nunca
 // mira la lista reservada de "Descartados" (_scoutListasVisibles ya la
 // excluye), para que la voz no pueda abrirla/tocarla como si fuera una
 // lista de seguimiento normal.
-function _vozScoutBuscarMejorLista(texto){
-  const q=_normalizarBusqueda(texto||'');
-  if(!q) return null;
-  const listas=_scoutListasVisibles();
-  if(!listas.length) return null;
-  let mejor=null,mejorPuntos=-1;
-  const palabrasQuery=q.split(/\s+/).filter(Boolean);
-  listas.forEach(l=>{
-    const nombre=_normalizarBusqueda(l.nombre||'');
-    if(!nombre) return;
-    let puntos=0;
-    if(nombre.includes(q)||q.includes(nombre)) puntos=2;
-    else{
-      const palabrasNombre=nombre.split(/\s+/).filter(Boolean);
-      palabrasQuery.forEach(pq=>{ if(palabrasNombre.includes(pq)) puntos+=1; else if(palabrasNombre.some(pn=>_palabraParecida(pq,pn))) puntos+=0.6; });
-    }
-    if(puntos>mejorPuntos){ mejor=l; mejorPuntos=puntos; }
-  });
-  return mejorPuntos>=0.6?mejor:null;
+function _vozListaCandidatosOrdenados(texto){
+  return _vozPuntuarCandidatos(texto,_scoutListasVisibles(),l=>l.nombre,{substringBonus:true,sinDesempatePorLongitud:true});
 }
-
+function _vozScoutBuscarMejorLista(texto){
+  const ordenados=_vozListaCandidatosOrdenados(texto);
+  return (ordenados.length&&ordenados[0].puntos>=0.6)?ordenados[0].item:null;
+}
 // Intenta reconocer una categoría dentro de un fragmento de frase — primero
 // por el alias exacto normalizado, luego probando cada categoría/alias
 // como SUBCADENA del fragmento (para frases con palabras de más
@@ -22342,6 +22433,41 @@ function _vozResolverCategoria(fragmento){
       }
     }
   }
+  return null;
+}
+// Igual que _vozResolverCategoria pero contra ORIGENES (la taxonomía
+// táctica de la sección 🥅 Goles — "Ataque Organizado", "Transición
+// Ofensiva", "ABP Ofensiva"... — que es una lista DISTINTA de las fases
+// de _VED_FASES_JUEGO usadas en el buscador de clips, así que no se
+// reutiliza ese resolver). Devuelve {valor, cand} (el nombre oficial y
+// el candidato normalizado que encajó, para poder quitarlo luego del
+// resto de la frase) o null si no hay ninguno reconocible.
+function _vozResolverOrigenGol(fragmento){
+  const frag=_normalizarBusqueda((fragmento||'').trim());
+  if(!frag) return null;
+  for(const o of ORIGENES){
+    const on=_normalizarBusqueda(o);
+    if(frag===on||frag.includes(on)) return {valor:o,cand:on};
+  }
+  if(frag.length<=28){
+    for(const o of ORIGENES){
+      const on=_normalizarBusqueda(o);
+      if(_distanciaEdicion(frag,on,2)<=2) return {valor:o,cand:on};
+    }
+  }
+  return null;
+}
+// Reconoce el "resultado" de un clip (vbz-resultado: "exito"/"fallo"/
+// "neutro", el mismo valor literal que usa el <select> del buscador de
+// clips) dentro de un fragmento de frase — por palabra clave, no por
+// fuzzy-match (son muy pocas palabras y muy distintas entre sí, no hace
+// falta tolerancia a erratas aquí).
+function _vozResolverResultadoClip(fragmento){
+  const f=_normalizarBusqueda(fragmento||'');
+  if(!f) return null;
+  if(/\b(exito|exitoso|exitosos|bien|acierto|aciertos|positivo)\b/.test(f)) return 'exito';
+  if(/\b(fallo|fallos|fallido|fallidos|fallan|fallen|mal|error|negativo)\b/.test(f)) return 'fallo';
+  if(/\bneutro(s)?\b/.test(f)) return 'neutro';
   return null;
 }
 // Quita las palabras de relleno más típicas de estos comandos, para dejar
@@ -22445,6 +22571,54 @@ function _vozInterpretarComando(textoOriginal){
     return categoria?{accion:'recategorizar_corte',categoria,resumen:'Cambiar la categoría del último clip a «'+categoria+'»'}:null;
   }
 
+  // ── Voz por toda la app, ronda 10 — 🔍 Buscador de clips (pantalla
+  // "edicion-video-buscar") ───────────────────────────────────────────
+  // "busca clips de ataque organizado del Gironense" / "filtra los
+  // clips con resultado éxito" / "busca clips que fallen" — navega al
+  // buscador de clips entre partidos y deja puestos sus filtros
+  // (equipo/categoría/resultado). Exige la palabra "clip(s)" junto a un
+  // verbo de búsqueda, para no chocar con "corta/crea un clip"
+  // (_vozInterpretarComando, más arriba) ni con ningún otro comando.
+  if(/\b(busca|buscar|filtra|filtrar)\b/.test(norm)&&/\bclips?\b/.test(norm)){
+    let resto=norm.replace(/\b(busca|buscar|filtra|filtrar|los|las|el|la|de|del|en|con|que)\b/g,' ').replace(/\bclips?\b/g,' ');
+    const resultado=_vozResolverResultadoClip(resto);
+    if(resultado){
+      resto=resto.replace(/\b(resultado|exito|exitoso|exitosos|bien|acierto|aciertos|positivo|fallo|fallos|fallido|fallidos|fallan|fallen|mal|error|negativo|neutro(s)?)\b/g,' ');
+    }
+    const categoria=_vozResolverCategoria(resto);
+    if(categoria){
+      const catNorm=_normalizarBusqueda(categoria);
+      resto=resto.includes(catNorm)?resto.replace(catNorm,' '):resto;
+    }
+    resto=_vozQuitarRelleno(resto.replace(/\b(por|tipo|de tipo|equipo)\b/g,' '));
+    return {
+      accion:'filtrar_clips',texto:resto,categoria:categoria||'',resultado:resultado||'',
+      resumen:'Buscar clips'+(resto?' de «'+resto+'»':'')+(categoria?' («'+categoria+'»)':'')+(resultado?' («'+resultado+'»)':''),
+    };
+  }
+
+  // ── Voz por toda la app, ronda 10 — crear jugador/equipo (SOLO
+  // crear, nunca borrar por voz — decisión explícita de esta ronda)
+  // ───────────────────────────────────────────────────────────────────
+  // "crea un jugador llamado Fulano de Tal" / "nuevo jugador Sergio
+  // Peredo" / "dar de alta a un jugador" (sin nombre) — abre la ficha
+  // en blanco de "+ Nuevo jugador" (igual que el botón manual, que ya
+  // exige ser admin) con el nombre YA puesto si se dice; el resto
+  // (dorsal, posición, club...) se sigue rellenando a mano, como con el
+  // propio botón. Se exige la palabra "jugador" en SINGULAR —
+  // "jugadores" (plural) es justo la palabra que ya dispara
+  // listar_plantilla más abajo, así que no hay choque posible entre
+  // los dos por construcción del regex (\b...\b no encaja a medias).
+  if(/\b(crea|crear|nuevo|nueva|alta)\b/.test(norm)&&/\bjugador\b/.test(norm)){
+    const resto=_vozQuitarRelleno(norm.replace(/\b(crea|crear|nuevo|nueva|alta|dar de alta|un|una|jugador|llamado|llamada|que se llame|con el nombre|a)\b/g,' '));
+    return {accion:'crear_jugador',nombre:resto,resumen:'Crear un jugador nuevo'+(resto?' llamado «'+resto+'»':'')};
+  }
+  // Igual, pero para equipos — "crea un equipo llamado El Nuevo Club".
+  if(/\b(crea|crear|nuevo|nueva|alta)\b/.test(norm)&&/\bequipo\b/.test(norm)){
+    const resto=_vozQuitarRelleno(norm.replace(/\b(crea|crear|nuevo|nueva|alta|dar de alta|un|una|equipo|llamado|llamada|que se llame|con el nombre|a)\b/g,' '));
+    return {accion:'crear_equipo',nombre:resto,resumen:'Crear un equipo nuevo'+(resto?' llamado «'+resto+'»':'')};
+  }
+
   // ── Scouting por voz — pedido por el usuario: "crear lista y se crea
   // una lista. Le dé o abra la lista y con todos los jugadores que hay,
   // elija... diga delantero, selecciono nombre tal, tal... y pueda
@@ -22469,6 +22643,46 @@ function _vozInterpretarComando(textoOriginal){
       accion:'scout_abrir_lista',nombre:resto,indice:esIndice,
       resumen:resto?('Abrir la lista «'+resto+'»'):(esIndice?'Ver mis listas':'Abrir la lista más reciente'),
     };
+  }
+
+  // ── Voz por toda la app, ronda 10 — 🥅 Goles ───────────────────────
+  // "filtra los goles de Sergio Peredo" / "filtra los goles del
+  // Gironense" / "filtra goles por córner" / "filtra los goles del
+  // Gironense por transición ofensiva" — navega a la sección 🥅 Goles y
+  // deja puestos sus filtros (equipo/jugador/origen) para ver el
+  // LISTADO detallado. Se comprueba ANTES que "filtra por delanteros"
+  // (scout_filtrar_posicion, dos bloques más abajo, que también exige
+  // solo "filtra" sin más) y ANTES que "goles del Gironense"
+  // (goles_equipo, más abajo en el fichero, que acepta "gol(es)" a
+  // secas sin exigir "filtra") para que ninguno de los dos se la
+  // "robe" por error — es DISTINTO de goles_equipo: aquél muestra solo
+  // el TOTAL a favor/en contra de un equipo (una frase corta, sin
+  // "filtra"), este abre el listado completo y filtrable.
+  if(/\bfiltr(a|ar)\b/.test(norm)&&/\bgol(es)?\b/.test(norm)){
+    let resto=norm.replace(/\b(filtra|filtrar|los|las|el|la|de|del|en)\b/g,' ').replace(/\bgol(es)?\b/g,' ');
+    const origen=_vozResolverOrigenGol(resto);
+    if(origen){
+      resto=resto.includes(origen.cand)?resto.replace(origen.cand,' '):'';
+    }
+    resto=_vozQuitarRelleno(resto.replace(/\b(por|tipo|de tipo)\b/g,' '));
+    return {
+      accion:'filtrar_goles',texto:resto,origen:origen?origen.valor:'',
+      resumen:'Filtrar goles'+(resto?' de «'+resto+'»':'')+(origen?' («'+origen.valor+'»)':''),
+    };
+  }
+
+  // "añade un gol de Sergio Peredo" / "añadir gol del Gironense" /
+  // "nuevo gol" — abre el modal "➕ Añadir gol" (igual que el botón
+  // manual, que ya exige ser admin) con el jugador/equipo YA puestos
+  // si se mencionan; el resto (minuto, origen, vídeo...) se sigue
+  // rellenando a mano — no hay suficiente información en una frase
+  // hablada para completarlo todo solo, y tampoco hace falta: con
+  // pre-rellenar lo que se dijo ya ahorra trabajo. Se comprueba junto
+  // al bloque anterior, también antes de goles_equipo/scout_filtrar_
+  // posicion, por la misma razón (la palabra "gol(es)" sola no basta).
+  if(/\b(anade|anadir|agrega|agregar|nuevo|nueva|crea|crear)\b/.test(norm)&&/\bgol(es)?\b/.test(norm)){
+    const resto=_vozQuitarRelleno(norm.replace(/\b(anade|anadir|agrega|agregar|nuevo|nueva|crea|crear|un|una|gol(es)?|de|del|a|al)\b/g,' '));
+    return {accion:'anadir_gol',texto:resto,resumen:'Abrir «➕ Añadir gol»'+(resto?' para «'+resto+'»':'')};
   }
 
   // "filtra por delanteros" / "filtra mediocentros" — se exige la
@@ -22687,27 +22901,18 @@ function _vozResolverTemporadaEquipo(eq,fragmentoTexto){
 // directo, para poder elegir "el mejor" entre varios candidatos. Solo
 // mira equipos visibles para el usuario actual (misma comprobación que
 // usa renderEDB), tanto en la liga actual como en el histórico.
-function _vozBuscarMejorEquipo(texto){
-  const q=_normalizarBusqueda(texto||'');
-  if(!q) return null;
-  const palabrasQuery=q.split(/\s+/).filter(Boolean);
-  if(!palabrasQuery.length) return null;
-  let mejor=null,mejorPuntos=-1;
-  (eDB||[]).filter(e=>_eFilasTemporada(e).some(f=>usuarioPuedeVerLiga(f.liga))).forEach(e=>{
-    const combinado=_normalizarBusqueda([e.nom,e.liga].filter(Boolean).join(' '));
-    if(!combinado) return;
-    const palabrasCandidato=combinado.split(/\s+/).filter(Boolean);
-    let puntos=0;
-    palabrasQuery.forEach(pq=>{
-      if(palabrasCandidato.includes(pq)) puntos+=1;
-      else if(palabrasCandidato.some(pc=>_palabraParecida(pq,pc))) puntos+=0.6;
-    });
-    if(puntos>mejorPuntos||(puntos===mejorPuntos&&mejor&&combinado.length<_normalizarBusqueda([mejor.nom,mejor.liga].filter(Boolean).join(' ')).length)){
-      mejor=e; mejorPuntos=puntos;
-    }
-  });
-  return mejorPuntos>=1?mejor:null;
+function _vozEquipoCandidatosOrdenados(texto){
+  const visibles=(eDB||[]).filter(e=>_eFilasTemporada(e).some(f=>usuarioPuedeVerLiga(f.liga)));
+  return _vozPuntuarCandidatos(texto,visibles,e=>[e.nom,e.liga].filter(Boolean).join(' '));
 }
+function _vozBuscarMejorEquipo(texto){
+  const ordenados=_vozEquipoCandidatosOrdenados(texto);
+  return (ordenados.length&&ordenados[0].puntos>=1)?ordenados[0].item:null;
+}
+// Etiqueta corta para mostrar un equipo como opción de desambiguación
+// (ver _vozResolverConDuda) — el nombre solo, salvo que haya que
+// distinguirlo por liga.
+function _vozEtiquetaEquipo(e){ return e.nom+(e.liga?' ('+e.liga+')':''); }
 
 // Busca un jugador por dorsal (j.dor) + equipo — p.ej. "el 9 del Betis".
 // Exige coincidencia EXACTA de dorsal (no tiene sentido una tolerancia a
@@ -22739,22 +22944,16 @@ function _vozBuscarJugadorPorDorsal(dorsal,equipoTexto){
 // patrón que _vozBuscarMejorEquipo/_vozBuscarJugadorPorDorsal. Devuelve
 // null si no hay ningún candidato razonable (no "adivina" un partido
 // cualquiera de la jornada cuando el equipo dicho no aparece en ninguno).
-function _vozBuscarMejorPartido(candidatos,equipoTexto){
-  const equipoQ=_normalizarBusqueda(equipoTexto||'');
-  if(!equipoQ||!candidatos||!candidatos.length) return null;
-  const palabrasQuery=equipoQ.split(/\s+/).filter(Boolean);
-  if(!palabrasQuery.length) return null;
-  let mejor=null,mejorPuntos=-1;
-  candidatos.forEach(p=>{
-    const combinado=_normalizarBusqueda([p.local,p.visitante].filter(Boolean).join(' '));
-    if(!combinado) return;
-    const palabrasCandidato=combinado.split(/\s+/).filter(Boolean);
-    let puntos=0;
-    palabrasQuery.forEach(pq=>{ if(palabrasCandidato.includes(pq)) puntos+=1; else if(palabrasCandidato.some(pc=>_palabraParecida(pq,pc))) puntos+=0.6; });
-    if(puntos>mejorPuntos){ mejor=p; mejorPuntos=puntos; }
-  });
-  return mejorPuntos>=1?mejor:null;
+function _vozPartidoCandidatosOrdenados(candidatos,equipoTexto){
+  if(!candidatos||!candidatos.length) return [];
+  return _vozPuntuarCandidatos(equipoTexto,candidatos,p=>[p.local,p.visitante].filter(Boolean).join(' '),{sinDesempatePorLongitud:true});
 }
+function _vozBuscarMejorPartido(candidatos,equipoTexto){
+  const ordenados=_vozPartidoCandidatosOrdenados(candidatos,equipoTexto);
+  return (ordenados.length&&ordenados[0].puntos>=1)?ordenados[0].item:null;
+}
+// Etiqueta corta para mostrar un partido como opción de desambiguación.
+function _vozEtiquetaPartido(p){ return p.local+' vs '+p.visitante+(p.jornada?' · J'+p.jornada:''); }
 
 // ── Antes de tratar una frase suelta como "búsqueda de jugador", hay que
 // comprobar que de verdad menciona el NOMBRE o APELLIDOS de alguien —
@@ -22788,43 +22987,34 @@ function _vozAlgunaPalabraCoincideNombreJugador(texto){
 // ya aplica el propio buscador manual de Scouting — ver
 // _vozScoutBuscarJugadorVisible), para que la voz no pueda "colar" a la
 // lista a alguien de una liga a la que ese usuario no tiene acceso.
+// OJO (comparar por PALABRA COMPLETA, no "combinado.includes(pq)" sobre la
+// cadena entera): si no, una palabra de relleno corta como "de"/"del"
+// "encontraría" una coincidencia falsa dentro de otra palabra más larga
+// (p.ej. "de" está contenido dentro de "delantero"), inflando la
+// puntuación de cualquier jugador con esa posición aunque la búsqueda no
+// tenga nada que ver con él — _vozPuntuarCandidatos ya compara palabra a
+// palabra por este mismo motivo.
+function _vozJugadorCandidatosOrdenados(texto,candidatos){
+  return _vozPuntuarCandidatos(texto,candidatos||(jDB||[]).filter(j=>!j._bajaPlantilla),j=>[j.nom,j.ape,j.pos,j.club].filter(Boolean).join(' '));
+}
 function _vozBuscarMejorJugador(texto,candidatos){
-  const q=_normalizarBusqueda(texto||'');
-  if(!q) return null;
-  const palabrasQuery=q.split(/\s+/).filter(Boolean);
-  if(!palabrasQuery.length) return null;
-  let mejor=null,mejorPuntos=-1;
-  (candidatos||(jDB||[]).filter(j=>!j._bajaPlantilla)).forEach(j=>{
-    const combinado=_normalizarBusqueda([j.nom,j.ape,j.pos,j.club].filter(Boolean).join(' '));
-    if(!combinado) return;
-    const palabrasCandidato=combinado.split(/\s+/).filter(Boolean);
-    // OJO: comparar por PALABRA COMPLETA (no "combinado.includes(pq)" sobre
-    // la cadena entera) — si no, una palabra de relleno corta como "de" o
-    // "del" "encontraría" una coincidencia falsa dentro de otra palabra
-    // más larga (p.ej. "de" está contenido dentro de "delantero"),
-    // inflando la puntuación de cualquier jugador con esa posición aunque
-    // la búsqueda no tenga nada que ver con él. _palabraParecida ya tiene
-    // su propio límite de 3+ letras para el atajo "una contiene a la
-    // otra", así que compararla PALABRA A PALABRA evita ese falso positivo.
-    let puntos=0;
-    palabrasQuery.forEach(pq=>{
-      if(palabrasCandidato.includes(pq)) puntos+=1;
-      else if(palabrasCandidato.some(pc=>_palabraParecida(pq,pc))) puntos+=0.6;
-    });
-    // Empate a puntos: gana el nombre combinado más corto (más específico,
-    // menos "ruido" que coincida de más).
-    if(puntos>mejorPuntos||(puntos===mejorPuntos&&mejor&&combinado.length<_normalizarBusqueda([mejor.nom,mejor.ape,mejor.pos,mejor.club].filter(Boolean).join(' ')).length)){
-      mejor=j; mejorPuntos=puntos;
-    }
-  });
+  const ordenados=_vozJugadorCandidatosOrdenados(texto,candidatos);
   // Exige al menos una palabra reconocida de verdad (no solo coincidencias
   // flojas) para no "adivinar" un jugador con un texto que no pega nada.
-  return mejorPuntos>=1?mejor:null;
+  return (ordenados.length&&ordenados[0].puntos>=1)?ordenados[0].item:null;
 }
+// Etiqueta corta para mostrar un jugador como opción de desambiguación —
+// nombre+apellidos y, entre paréntesis, su club (lo que de verdad
+// distingue a dos homónimos en equipos distintos).
+function _vozEtiquetaJugador(j){ return (j.nom+' '+j.ape).trim()+' ('+(j.club||'—')+')'; }
 // Mismo filtro de liga permitida que ya aplica el buscador MANUAL de
 // Scouting (renderScouting/_scoutPoblarFiltros) — se reutiliza aquí para
 // que "selecciona a Fulano" por voz no pueda añadir a la lista a un
 // jugador de una liga que este usuario no tiene permiso de ver.
+function _vozScoutJugadorVisibleCandidatosOrdenados(texto){
+  const visibles=(jDB||[]).filter(j=>!j._bajaPlantilla&&usuarioPuedeVerLiga(ligaDeEquipoPorNombre(j.club)));
+  return _vozJugadorCandidatosOrdenados(texto,visibles);
+}
 function _vozScoutBuscarJugadorVisible(texto){
   const visibles=(jDB||[]).filter(j=>!j._bajaPlantilla&&usuarioPuedeVerLiga(ligaDeEquipoPorNombre(j.club)));
   return _vozBuscarMejorJugador(texto,visibles);
@@ -22833,30 +23023,29 @@ function _vozScoutBuscarJugadorVisible(texto){
 // búsqueda a los jugadores que YA ESTÁN en la lista abierta — así
 // "Fulano" no tiene que distinguirse de ningún homónimo que no esté
 // siquiera en esta lista, y de paso solo puede quitarse a quien ya está.
+function _vozScoutJugadorEnListaCandidatosOrdenados(texto,lista){
+  if(!lista||!Array.isArray(lista.jugadores)||!lista.jugadores.length) return [];
+  const idsEnLista=new Set(lista.jugadores.map(e=>e.jugadorId));
+  const candidatos=(jDB||[]).filter(j=>idsEnLista.has(j.id));
+  return _vozJugadorCandidatosOrdenados(texto,candidatos);
+}
 function _vozScoutBuscarJugadorEnLista(texto,lista){
   if(!lista||!Array.isArray(lista.jugadores)||!lista.jugadores.length) return null;
   const idsEnLista=new Set(lista.jugadores.map(e=>e.jugadorId));
   const candidatos=(jDB||[]).filter(j=>idsEnLista.has(j.id));
   return _vozBuscarMejorJugador(texto,candidatos);
 }
-function _vozBuscarMejorProyectoVideo(texto){
-  const q=_normalizarBusqueda(texto||'');
-  if(!q) return null;
-  let mejor=null,mejorPuntos=-1;
-  (vDB||[]).forEach(p=>{
-    const nombre=_normalizarBusqueda(p.nombre||'');
-    if(!nombre) return;
-    let puntos=0;
-    if(nombre.includes(q)||q.includes(nombre)) puntos=2;
-    else{
-      const palabrasQuery=q.split(/\s+/).filter(Boolean);
-      const palabrasNombre=nombre.split(/\s+/).filter(Boolean);
-      palabrasQuery.forEach(pq=>{ if(palabrasNombre.some(pn=>_palabraParecida(pq,pn))) puntos+=0.6; });
-    }
-    if(puntos>mejorPuntos){ mejor=p; mejorPuntos=puntos; }
-  });
-  return mejorPuntos>=0.6?mejor:null;
+function _vozProyectoVideoCandidatosOrdenados(texto){
+  return _vozPuntuarCandidatos(texto,vDB||[],p=>p.nombre,{substringBonus:true,soloFuzzy:true,sinDesempatePorLongitud:true});
 }
+function _vozBuscarMejorProyectoVideo(texto){
+  const ordenados=_vozProyectoVideoCandidatosOrdenados(texto);
+  return (ordenados.length&&ordenados[0].puntos>=0.6)?ordenados[0].item:null;
+}
+// Etiqueta corta para mostrar un proyecto de vídeo como opción de
+// desambiguación (abrir_partido, cuando el nombre dicho encaja casi
+// igual de bien con 2 proyectos guardados).
+function _vozEtiquetaProyectoVideo(p){ return p.nombre; }
 
 // Quita el último corte de la lista del proyecto actual — pensado como
 // "deshacer" rápido justo después de crear un clip por voz (o a mano),
@@ -22973,9 +23162,10 @@ function _vozEjecutarAccion(comando){
       return;
     }
     case 'abrir_partido': {
-      const proyecto=_vozBuscarMejorProyectoVideo(comando.nombre);
-      if(!proyecto){ toast('No he encontrado ningún partido con ese nombre',true); return; }
-      abrirEditorVideo(proyecto.id);
+      _vozResolverConDuda(_vozProyectoVideoCandidatosOrdenados(comando.nombre),0.6,_vozEtiquetaProyectoVideo,proyecto=>{
+        if(!proyecto){ toast('No he encontrado ningún partido con ese nombre',true); return; }
+        abrirEditorVideo(proyecto.id);
+      });
       return;
     }
     case 'buscar_jugador': {
@@ -22987,31 +23177,45 @@ function _vozEjecutarAccion(comando){
       // equipo en vez de la de un jugador cualquiera de su plantilla, que
       // es lo que de verdad se pidió. Si de verdad hay un nombre de
       // jugador en la frase, ese sigue mandando (p.ej. "Sergio Peredo,
-      // delantero del Gironense" abre al jugador, no al equipo).
+      // delantero del Gironense" abre al jugador, no al equipo). En cada
+      // paso de esta cascada se usa _vozResolverConDuda: si el paso
+      // encuentra 2-3 candidatos muy reñidos (p.ej. "busca a Sergio
+      // Peredo" sin más pista, con un homónimo en otro club), pregunta
+      // con botones en vez de adivinar uno y seguir probando los
+      // siguientes pasos a ciegas.
+      const intentarEquipoLuegoUltimoRecurso=()=>{
+        _vozResolverConDuda(_vozEquipoCandidatosOrdenados(comando.nombre),1,_vozEtiquetaEquipo,equipoFallback=>{
+          if(equipoFallback){ _vozAbrirFichaEquipo(equipoFallback,''); return; }
+          // Último recurso (ni nombre de jugador detectado ni equipo
+          // encontrado): se prueba igualmente la búsqueda de jugador
+          // completa (por club/posición) antes de rendirse del todo.
+          _vozResolverConDuda(_vozJugadorCandidatosOrdenados(comando.nombre),1,_vozEtiquetaJugador,jugadorUltimoRecurso=>{
+            if(jugadorUltimoRecurso){ editJ(jugadorUltimoRecurso.id); return; }
+            toast('No he encontrado a ningún jugador ni equipo con ese nombre',true);
+          });
+        });
+      };
       const mencionaNombre=_vozAlgunaPalabraCoincideNombreJugador(comando.nombre);
       if(mencionaNombre){
-        const jugador=_vozBuscarMejorJugador(comando.nombre);
-        if(jugador){ editJ(jugador.id); return; }
+        _vozResolverConDuda(_vozJugadorCandidatosOrdenados(comando.nombre),1,_vozEtiquetaJugador,jugador=>{
+          if(jugador){ editJ(jugador.id); return; }
+          intentarEquipoLuegoUltimoRecurso();
+        });
+        return;
       }
-      const equipoFallback=_vozBuscarMejorEquipo(comando.nombre);
-      if(equipoFallback){ _vozAbrirFichaEquipo(equipoFallback,''); return; }
-      // Último recurso (ni nombre de jugador detectado ni equipo
-      // encontrado): se prueba igualmente la búsqueda de jugador
-      // completa (por club/posición) antes de rendirse del todo.
-      const jugadorUltimoRecurso=_vozBuscarMejorJugador(comando.nombre);
-      if(jugadorUltimoRecurso){ editJ(jugadorUltimoRecurso.id); return; }
-      toast('No he encontrado a ningún jugador ni equipo con ese nombre',true);
+      intentarEquipoLuegoUltimoRecurso();
       return;
     }
     case 'listar_plantilla': {
-      const equipo=_vozBuscarMejorEquipo(comando.equipo);
-      if(!equipo){ toast('No he encontrado ningún equipo con ese nombre',true); return; }
-      navTo('jugadores-db');
-      const q=document.getElementById('jdb-q'); if(q) q.value=equipo.nom;
-      ['jdb-filtro-equipo','jdb-filtro-cat','jdb-filtro-grupo','jdb-filtro-temp'].forEach(id=>{
-        const sel=document.getElementById(id); if(sel) sel.value='';
+      _vozResolverConDuda(_vozEquipoCandidatosOrdenados(comando.equipo),1,_vozEtiquetaEquipo,equipo=>{
+        if(!equipo){ toast('No he encontrado ningún equipo con ese nombre',true); return; }
+        navTo('jugadores-db');
+        const q=document.getElementById('jdb-q'); if(q) q.value=equipo.nom;
+        ['jdb-filtro-equipo','jdb-filtro-cat','jdb-filtro-grupo','jdb-filtro-temp'].forEach(id=>{
+          const sel=document.getElementById(id); if(sel) sel.value='';
+        });
+        renderJDB();
       });
-      renderJDB();
       return;
     }
     case 'jugador_por_dorsal': {
@@ -23021,65 +23225,240 @@ function _vozEjecutarAccion(comando){
       return;
     }
     case 'abrir_equipo': {
-      const equipo=_vozBuscarMejorEquipo(comando.equipo);
-      if(!equipo){ toast('No he encontrado ningún equipo con ese nombre',true); return; }
-      _vozAbrirFichaEquipo(equipo,comando.temporada);
+      _vozResolverConDuda(_vozEquipoCandidatosOrdenados(comando.equipo),1,_vozEtiquetaEquipo,equipo=>{
+        if(!equipo){ toast('No he encontrado ningún equipo con ese nombre',true); return; }
+        _vozAbrirFichaEquipo(equipo,comando.temporada);
+      });
       return;
     }
     case 'goles_equipo': {
-      const equipo=_vozBuscarMejorEquipo(comando.equipo);
-      if(!equipo){ toast('No he encontrado ningún equipo con ese nombre',true); return; }
-      let vista=equipo,avisoTemporada='';
-      if(comando.temporada){
-        const tempResuelta=_vozResolverTemporadaEquipo(equipo,comando.temporada);
-        if(!tempResuelta){ toast('No he encontrado la temporada «'+comando.temporada+'» en el histórico de '+equipo.nom,true); return; }
-        vista=_eVistaParaFiltro(equipo,tempResuelta,'','');
-        avisoTemporada=' ('+tempResuelta+')';
+      _vozResolverConDuda(_vozEquipoCandidatosOrdenados(comando.equipo),1,_vozEtiquetaEquipo,equipo=>{
+        if(!equipo){ toast('No he encontrado ningún equipo con ese nombre',true); return; }
+        let vista=equipo,avisoTemporada='';
+        if(comando.temporada){
+          const tempResuelta=_vozResolverTemporadaEquipo(equipo,comando.temporada);
+          if(!tempResuelta){ toast('No he encontrado la temporada «'+comando.temporada+'» en el histórico de '+equipo.nom,true); return; }
+          vista=_eVistaParaFiltro(equipo,tempResuelta,'','');
+          avisoTemporada=' ('+tempResuelta+')';
+        }
+        const gf=vista.stats?.gf||0,gc=vista.stats?.gc||0;
+        let msg='⚽ '+equipo.nom+avisoTemporada+': ';
+        if(comando.calificador==='favor') msg+=gf+' goles a favor';
+        else if(comando.calificador==='contra') msg+=gc+' goles en contra';
+        else msg+=gf+' a favor · '+gc+' en contra';
+        toast(msg);
+        editE(equipo.id);
+      });
+      return;
+    }
+    case 'filtrar_goles': {
+      // navTo('goles') ya deja programado su PROPIO
+      // _recargarPDBConImagenes().then(()=>setTimeout(initGolesView,50))
+      // (ver la propia función navTo) — si se fijaran los filtros aquí
+      // mismo, justo después, ese repintado tardío los pisaría sin avisar
+      // unos 50ms más tarde. Se encadena el mismo _recargarPDBConImagenes()
+      // con un setTimeout algo MÁS largo (60ms) para que la aplicación de
+      // los filtros de voz quede siempre la ÚLTIMA en ejecutarse.
+      navTo('goles');
+      _recargarPDBConImagenes().then(()=>setTimeout(()=>{
+        // Repuebla los <option> de equipo/jugador/origen con los datos
+        // reales ANTES de fijar ningún valor (misma lección aprendida con
+        // el filtro de jornada de Partidos: si no, asignar selE.value más
+        // abajo no "cuadraría" con ningún <option> todavía existente).
+        // initGolesView() ya hace su propio renderGolesView() interno,
+        // pero hay que volver a llamarlo después de fijar los valores de
+        // abajo.
+        initGolesView();
+        const selEquipo=document.getElementById('goles-fil-equipo');
+        const selJugador=document.getElementById('goles-fil-jugador');
+        const selOrigen=document.getElementById('goles-fil-origen');
+        const buscar=document.getElementById('goles-buscar');
+        if(selOrigen) selOrigen.value=comando.origen||'';
+        const aplicar=(equipoTexto,jugadorTexto)=>{
+          if(selEquipo) selEquipo.value=equipoTexto||'';
+          if(selJugador) selJugador.value=jugadorTexto||'';
+          if(buscar) buscar.value='';
+          renderGolesView();
+          const n=document.getElementById('goles-stat-total')?.textContent||'0';
+          const partes=[];
+          if(equipoTexto) partes.push('equipo «'+equipoTexto+'»');
+          if(jugadorTexto) partes.push('jugador «'+jugadorTexto+'»');
+          if(comando.origen) partes.push('«'+comando.origen+'»');
+          toast('🥅 '+n+' gol'+(n==='1'?'':'es')+(partes.length?' — '+partes.join(' · '):' en total'));
+        };
+        if(!comando.texto){ aplicar('',''); return; }
+        // El nombre dicho se resuelve contra las opciones DE VERDAD
+        // disponibles en los propios desplegables (no contra toda jDB/eDB)
+        // — así nunca se "fija" un valor que luego no esté en ningún
+        // <option> de Goles (p.ej. un equipo real pero sin goles
+        // registrados), el mismo fallo, ya corregido una vez, del filtro
+        // de jornada de Partidos.
+        const opcionesEquipo=Array.from(selEquipo?selEquipo.options:[]).map(o=>o.value).filter(Boolean);
+        const opcionesJugador=Array.from(selJugador?selJugador.options:[]).map(o=>o.value).filter(Boolean);
+        const mencionaNombre=_vozAlgunaPalabraCoincideNombreJugador(comando.texto);
+        const intentarEquipo=()=>{
+          _vozResolverConDuda(_vozPuntuarCandidatos(comando.texto,opcionesEquipo,n=>n),1,n=>n,equipo=>{
+            if(equipo){ aplicar(equipo,''); return; }
+            toast('No he encontrado goles de «'+comando.texto+'»'+(comando.origen?' en «'+comando.origen+'»':''),true);
+          });
+        };
+        if(mencionaNombre){
+          _vozResolverConDuda(_vozPuntuarCandidatos(comando.texto,opcionesJugador,n=>n),1,n=>n,jugador=>{
+            if(jugador){ aplicar('',jugador); return; }
+            intentarEquipo();
+          });
+          return;
+        }
+        intentarEquipo();
+      },60));
+      return;
+    }
+    case 'anadir_gol': {
+      // abrirModalAddGol() ya exige esAdminActual() por su cuenta (y
+      // avisa con su propio toast si no) — se repite aquí ANTES para no
+      // lanzar encima una desambiguación por voz (botones) a alguien que
+      // de todas formas no puede guardar el gol.
+      if(!esAdminActual()){ toast('Solo los administradores pueden añadir goles',true); return; }
+      // Se navega primero a la propia sección Goles (como en
+      // filtrar_goles) — así, al cerrar el modal tras guardar, ya se
+      // queda viendo el listado donde aparecerá el gol recién creado,
+      // en vez de la pantalla en la que se estuviera antes de hablar.
+      navTo('goles');
+      const continuarConModal=(jugador,equipoNom)=>{
+        abrirModalAddGol();
+        const inputEquipo=document.getElementById('ag-equipo');
+        const inputJugador=document.getElementById('ag-jugador');
+        const equipoFinal=equipoNom||(jugador?jugador.club:'')||'';
+        if(inputEquipo&&equipoFinal) inputEquipo.value=equipoFinal;
+        // _agActualizarJugadores() acota el datalist de jugadores al
+        // equipo ya puesto arriba — el oninput normal del campo no salta
+        // al fijar .value por código, hay que llamarla a mano.
+        _agActualizarJugadores();
+        if(jugador&&inputJugador) inputJugador.value=(jugador.nom+' '+jugador.ape).trim()+' — '+(jugador.club||'Sin club');
+        _agActualizarPartidos();
+        toast('⚽ Rellena el resto del gol y guarda cuando esté listo'+(equipoFinal?' («'+equipoFinal+'»)':''));
+      };
+      if(!comando.texto){ continuarConModal(null,''); return; }
+      const mencionaNombre=_vozAlgunaPalabraCoincideNombreJugador(comando.texto);
+      if(mencionaNombre){
+        _vozResolverConDuda(_vozJugadorCandidatosOrdenados(comando.texto),1,_vozEtiquetaJugador,jugador=>{
+          continuarConModal(jugador,'');
+        });
+        return;
       }
-      const gf=vista.stats?.gf||0,gc=vista.stats?.gc||0;
-      let msg='⚽ '+equipo.nom+avisoTemporada+': ';
-      if(comando.calificador==='favor') msg+=gf+' goles a favor';
-      else if(comando.calificador==='contra') msg+=gc+' goles en contra';
-      else msg+=gf+' a favor · '+gc+' en contra';
-      toast(msg);
-      editE(equipo.id);
+      _vozResolverConDuda(_vozEquipoCandidatosOrdenados(comando.texto),1,_vozEtiquetaEquipo,equipo=>{
+        continuarConModal(null,equipo?equipo.nom:'');
+      });
+      return;
+    }
+    case 'filtrar_clips': {
+      // Mismo permiso que ya exige navegar_seccion para esta pantalla
+      // (ver _vozSeccionPermitida) — la voz no debe saltárselo.
+      if(!puedeVerVideoActual()){ toast('No tienes acceso a Edición de vídeo',true); return; }
+      // A diferencia de 'goles' (ver filtrar_goles), navTo('edicion-
+      // video-buscar') puebla sus <option> y renderiza de forma
+      // SÍNCRONA (_vedPoblarFiltrosBuscador()+renderBuscadorClips(),
+      // sin ningún .then(setTimeout(...)) de por medio) — no hace falta
+      // el mismo rodeo con setTimeout que en Goles.
+      navTo('edicion-video-buscar');
+      const selEquipo=document.getElementById('vbz-equipo');
+      const selCategoria=document.getElementById('vbz-categoria');
+      const selResultado=document.getElementById('vbz-resultado');
+      const buscar=document.getElementById('vbz-buscar');
+      if(selCategoria) selCategoria.value=comando.categoria||'';
+      if(selResultado) selResultado.value=comando.resultado||'';
+      const aplicar=(equipoTexto)=>{
+        if(selEquipo) selEquipo.value=equipoTexto||'';
+        if(buscar) buscar.value='';
+        renderBuscadorClips();
+        const n=document.getElementById('vbz-stat-clips')?.textContent||'0';
+        const partes=[];
+        if(equipoTexto) partes.push('equipo «'+equipoTexto+'»');
+        if(comando.categoria) partes.push('«'+comando.categoria+'»');
+        if(comando.resultado) partes.push(comando.resultado);
+        toast('🔍 '+n+' clip'+(n==='1'?'':'s')+(partes.length?' — '+partes.join(' · '):' en total'));
+      };
+      if(!comando.texto){ aplicar(''); return; }
+      // Igual que en filtrar_goles: se resuelve contra las opciones DE
+      // VERDAD del propio <select> de equipo de esta pantalla (solo
+      // equipos con algún clip), no contra todo eDB.
+      const opcionesEquipo=Array.from(selEquipo?selEquipo.options:[]).map(o=>o.value).filter(Boolean);
+      _vozResolverConDuda(_vozPuntuarCandidatos(comando.texto,opcionesEquipo,n=>n),1,n=>n,equipo=>{
+        if(equipo){ aplicar(equipo); return; }
+        toast('No he encontrado clips de «'+comando.texto+'»',true);
+      });
+      return;
+    }
+    case 'crear_jugador': {
+      // nuevoJ() en sí NO comprueba esAdminActual() — en la pantalla
+      // manual, quien no es admin simplemente no VE el botón "+ Nuevo
+      // jugador" (body.solo-lectura lo oculta vía CSS). La voz no pasa
+      // por ese botón, así que hay que repetir aquí el mismo permiso a
+      // mano para que no se pueda crear un jugador saltándose esa regla.
+      if(!esAdminActual()){ toast('Solo los administradores pueden crear jugadores',true); return; }
+      nuevoJ();
+      if(comando.nombre){
+        // Reparte el nombre dicho en nombre+apellidos (todo menos la
+        // última palabra = nombre de pila; la última = apellido) — tan
+        // aproximado como cualquier alta rápida; se corrige a mano antes
+        // de guardar, como el resto de la ficha. Se deja en minúsculas y
+        // sin acentos (mismo límite ya aceptado, sin corregirlo, en
+        // scout_crear_lista con el nombre de una lista).
+        const partes=comando.nombre.trim().split(/\s+/);
+        const apellido=partes.length>1?partes.pop():'';
+        const inputNom=document.getElementById('jnom'),inputApe=document.getElementById('jape');
+        if(inputNom) inputNom.value=partes.join(' ');
+        if(inputApe) inputApe.value=apellido;
+      }
+      toast('🆕 Rellena el resto de la ficha y guarda cuando esté lista');
+      return;
+    }
+    case 'crear_equipo': {
+      // Mismo motivo que en crear_jugador: nuevoE() tampoco comprueba
+      // esAdminActual() por su cuenta.
+      if(!esAdminActual()){ toast('Solo los administradores pueden crear equipos',true); return; }
+      nuevoE();
+      const inputNom=document.getElementById('enom');
+      if(comando.nombre&&inputNom) inputNom.value=comando.nombre;
+      toast('🆕 Rellena el resto de la ficha y guarda cuando esté lista');
       return;
     }
     case 'alineacion_equipo': {
-      const equipo=_vozBuscarMejorEquipo(comando.equipo);
-      if(!equipo){ toast('No he encontrado ningún equipo con ese nombre',true); return; }
-      let tempResuelta=null,esTemporadaActual=true;
-      if(comando.temporada){
-        tempResuelta=_vozResolverTemporadaEquipo(equipo,comando.temporada);
-        if(!tempResuelta){ toast('No he encontrado la temporada «'+comando.temporada+'» en el histórico de '+equipo.nom,true); return; }
-        esTemporadaActual=(tempResuelta===(equipo.temp||'').trim());
-      }
-      if(!esTemporadaActual){
-        // El campograma visual solo puede mostrar la temporada en curso
-        // (misma limitación que _vozAbrirFichaEquipo) — se informa del
-        // dato disponible de esa temporada antigua sin fingir mostrarlo
-        // en el campograma, que seguiría pintando la temporada actual.
-        const vista={..._eVistaParaFiltro(equipo,tempResuelta,'',''),nom:equipo.nom};
-        const disponiblesHist=_campogramaJornadasDisponibles(vista);
-        if(!disponiblesHist.length) toast('No hay alineaciones guardadas de '+equipo.nom+' en '+tempResuelta,true);
-        else{
-          const ultima=disponiblesHist[disponiblesHist.length-1];
-          toast('📅 '+equipo.nom+' ('+tempResuelta+'): la última jornada con alineación es '+ultima.jornada+' — el campograma visual solo puede mostrar la temporada en curso ('+(equipo.temp||'—')+').',true);
+      _vozResolverConDuda(_vozEquipoCandidatosOrdenados(comando.equipo),1,_vozEtiquetaEquipo,equipo=>{
+        if(!equipo){ toast('No he encontrado ningún equipo con ese nombre',true); return; }
+        let tempResuelta=null,esTemporadaActual=true;
+        if(comando.temporada){
+          tempResuelta=_vozResolverTemporadaEquipo(equipo,comando.temporada);
+          if(!tempResuelta){ toast('No he encontrado la temporada «'+comando.temporada+'» en el histórico de '+equipo.nom,true); return; }
+          esTemporadaActual=(tempResuelta===(equipo.temp||'').trim());
+        }
+        if(!esTemporadaActual){
+          // El campograma visual solo puede mostrar la temporada en curso
+          // (misma limitación que _vozAbrirFichaEquipo) — se informa del
+          // dato disponible de esa temporada antigua sin fingir mostrarlo
+          // en el campograma, que seguiría pintando la temporada actual.
+          const vista={..._eVistaParaFiltro(equipo,tempResuelta,'',''),nom:equipo.nom};
+          const disponiblesHist=_campogramaJornadasDisponibles(vista);
+          if(!disponiblesHist.length) toast('No hay alineaciones guardadas de '+equipo.nom+' en '+tempResuelta,true);
+          else{
+            const ultima=disponiblesHist[disponiblesHist.length-1];
+            toast('📅 '+equipo.nom+' ('+tempResuelta+'): la última jornada con alineación es '+ultima.jornada+' — el campograma visual solo puede mostrar la temporada en curso ('+(equipo.temp||'—')+').',true);
+          }
+          editE(equipo.id);
+          return;
+        }
+        const disponibles=_campogramaJornadasDisponibles(equipo);
+        if(!disponibles.length){ toast('No hay ninguna alineación guardada todavía para '+equipo.nom,true); editE(equipo.id); return; }
+        let jornadaElegida=disponibles[disponibles.length-1].jornada;
+        if(comando.jornada){
+          const encontrada=disponibles.find(d=>_numeroJornada(d.jornada)===parseInt(comando.jornada,10));
+          if(encontrada) jornadaElegida=encontrada.jornada;
+          else toast('No encuentro la jornada '+comando.jornada+' de '+equipo.nom+' — muestro la más reciente',true);
         }
         editE(equipo.id);
-        return;
-      }
-      const disponibles=_campogramaJornadasDisponibles(equipo);
-      if(!disponibles.length){ toast('No hay ninguna alineación guardada todavía para '+equipo.nom,true); editE(equipo.id); return; }
-      let jornadaElegida=disponibles[disponibles.length-1].jornada;
-      if(comando.jornada){
-        const encontrada=disponibles.find(d=>_numeroJornada(d.jornada)===parseInt(comando.jornada,10));
-        if(encontrada) jornadaElegida=encontrada.jornada;
-        else toast('No encuentro la jornada '+comando.jornada+' de '+equipo.nom+' — muestro la más reciente',true);
-      }
-      editE(equipo.id);
-      edTabSwitch('e','campograma');
-      campogramaSeleccionarJornada(jornadaElegida);
+        edTabSwitch('e','campograma');
+        campogramaSeleccionarJornada(jornadaElegida);
+      });
       return;
     }
     case 'partido_jornada': {
@@ -23114,13 +23493,14 @@ function _vozEjecutarAccion(comando){
       // (su vídeo si tiene, o su ficha de edición si no — ver
       // verPartido), además de dejar la lista de abajo ya filtrada por
       // esa jornada.
-      const partido=_vozBuscarMejorPartido(candidatos,comando.equipo);
-      if(!partido){ toast('No he encontrado ningún partido de la jornada '+comando.jornada+' de «'+comando.equipo+'»',true); return; }
-      if(selJ) selJ.value=partido.jornada;
-      if(selE) selE.value='';
-      if(buscar) buscar.value='';
-      renderPartidos();
-      verPartido(partido.id);
+      _vozResolverConDuda(_vozPartidoCandidatosOrdenados(candidatos,comando.equipo),1,_vozEtiquetaPartido,partido=>{
+        if(!partido){ toast('No he encontrado ningún partido de la jornada '+comando.jornada+' de «'+comando.equipo+'»',true); return; }
+        if(selJ) selJ.value=partido.jornada;
+        if(selE) selE.value='';
+        if(buscar) buscar.value='';
+        renderPartidos();
+        verPartido(partido.id);
+      });
       return;
     }
     case 'scout_crear_lista': {
@@ -23143,15 +23523,16 @@ function _vozEjecutarAccion(comando){
       if(comando.indice){ scoutCambiarSubvista('listas'); return; }
       const listasVisibles=_scoutListasVisibles();
       if(!listasVisibles.length){ toast('Todavía no tienes ninguna lista — di «crea una lista» primero',true); scoutCambiarSubvista('listas'); return; }
-      let lista=null;
       if(comando.nombre){
-        lista=_vozScoutBuscarMejorLista(comando.nombre);
-        if(!lista){ toast('No he encontrado ninguna lista llamada «'+comando.nombre+'»',true); return; }
-      }else{
-        // Sin nombre dicho: la lista que se actualizó la última vez —
-        // normalmente la que se está usando en ese momento.
-        lista=[...listasVisibles].sort((a,b)=>(b.fechaActualizacion||'').localeCompare(a.fechaActualizacion||''))[0];
+        _vozResolverConDuda(_vozListaCandidatosOrdenados(comando.nombre),0.6,l=>l.nombre,lista=>{
+          if(!lista){ toast('No he encontrado ninguna lista llamada «'+comando.nombre+'»',true); return; }
+          scoutAbrirLista(lista.id);
+        });
+        return;
       }
+      // Sin nombre dicho: la lista que se actualizó la última vez —
+      // normalmente la que se está usando en ese momento.
+      const lista=[...listasVisibles].sort((a,b)=>(b.fechaActualizacion||'').localeCompare(a.fechaActualizacion||''))[0];
       scoutAbrirLista(lista.id);
       return;
     }
@@ -23179,18 +23560,20 @@ function _vozEjecutarAccion(comando){
       if(!puedeVerScoutingActual()){ toast('No tienes acceso a Scouting',true); return; }
       const lista=_scoutListaActual();
       if(!lista){ toast('Abre o crea antes una lista para poder añadir jugadores',true); return; }
-      const jugador=_vozScoutBuscarJugadorVisible(comando.nombre);
-      if(!jugador){ toast('No he encontrado a ningún jugador con ese nombre',true); return; }
-      scoutAnadirAListaDesdeBuscador(jugador.id,lista.id);
+      _vozResolverConDuda(_vozScoutJugadorVisibleCandidatosOrdenados(comando.nombre),1,_vozEtiquetaJugador,jugador=>{
+        if(!jugador){ toast('No he encontrado a ningún jugador con ese nombre',true); return; }
+        scoutAnadirAListaDesdeBuscador(jugador.id,lista.id);
+      });
       return;
     }
     case 'scout_quitar_jugador': {
       if(!puedeVerScoutingActual()){ toast('No tienes acceso a Scouting',true); return; }
       const lista=_scoutListaActual();
       if(!lista){ toast('Abre antes una lista para poder quitar jugadores',true); return; }
-      const jugador=_vozScoutBuscarJugadorEnLista(comando.nombre,lista);
-      if(!jugador){ toast('No he encontrado a ningún jugador con ese nombre en esta lista',true); return; }
-      scoutQuitarJugadorDeLista(jugador.id);
+      _vozResolverConDuda(_vozScoutJugadorEnListaCandidatosOrdenados(comando.nombre,lista),1,_vozEtiquetaJugador,jugador=>{
+        if(!jugador){ toast('No he encontrado a ningún jugador con ese nombre en esta lista',true); return; }
+        scoutQuitarJugadorDeLista(jugador.id);
+      });
       return;
     }
     case 'scout_borrar_lista': {
@@ -23277,6 +23660,39 @@ function _vozMostrarConfirmacion(comando,textoOriginal){
 function _vozCancelarAccionPendiente(){
   if(_vozTimeoutConfirmacion){ clearTimeout(_vozTimeoutConfirmacion); _vozTimeoutConfirmacion=null; }
   const el=document.getElementById('voz-confirmacion');
+  if(el) el.style.display='none';
+  _vozCancelarDesambiguacion(); // un comando nuevo también cancela cualquier duda que estuviera esperando respuesta
+}
+
+// ── Desambiguación por voz — pedido por el usuario: "que lo deduzca o me
+// pregunte si duda". Cuando _vozResolverConDuda (más abajo) detecta que
+// 2 o 3 candidatos quedan muy cerca en puntuación (no hay un único
+// ganador claro), en vez de adivinar uno se muestra este aviso con un
+// botón por candidato — elegido vía AskUserQuestion: botones táctiles,
+// no volver a abrir el micrófono solo (más fiable, no depende de que una
+// segunda frase hablada también se entienda bien). `opciones` es un
+// array de {label, ejecutar}: tocar un botón llama a su `ejecutar()` y
+// cierra el aviso; no se superpone nunca con el de confirmación normal
+// (uno cancela al otro, ver _vozCancelarAccionPendiente/_vozAlternarEscucha).
+let _vozOpcionesPendientes=null;
+function _vozMostrarDesambiguacion(pregunta,opciones){
+  _vozCancelarAccionPendiente();
+  _vozOpcionesPendientes=opciones;
+  const el=document.getElementById('voz-desambiguacion');
+  const span=document.getElementById('voz-desambiguacion-texto');
+  const cont=document.getElementById('voz-desambiguacion-opciones');
+  if(span) span.textContent='🎙️ '+pregunta;
+  if(cont) cont.innerHTML=opciones.map((o,i)=>`<button type="button" class="btn b-azul b-sm" onclick="_vozElegirOpcion(${i})">${eH(o.label)}</button>`).join('');
+  if(el) el.style.display='flex';
+}
+function _vozElegirOpcion(i){
+  const opciones=_vozOpcionesPendientes;
+  _vozCancelarDesambiguacion();
+  if(opciones&&opciones[i]) opciones[i].ejecutar();
+}
+function _vozCancelarDesambiguacion(){
+  _vozOpcionesPendientes=null;
+  const el=document.getElementById('voz-desambiguacion');
   if(el) el.style.display='none';
 }
 _vozInicializar();
