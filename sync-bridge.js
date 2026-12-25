@@ -147,22 +147,55 @@ function scoutEncolar(accion, datos) {
   _scoutActualizarBadge(sinDuplicados.length);
 }
 
+// Identifica una entrada de la cola sin depender de su posición en el
+// array (que puede cambiar si se añade o se quita algo más mientras esta
+// función está a mitad de enviar peticiones, una tras otra): accion + id
+// + el instante exacto en que se encoló. Dos entradas distintas del mismo
+// accion+id nunca comparten "encolado", porque scoutEncolar() ya quita
+// cualquier intento pendiente anterior de ese mismo accion+id antes de
+// añadir uno nuevo (ver scoutEncolar más arriba).
+function _scoutClaveItemCola(item) {
+  const id = item.datos && item.datos.id != null ? String(item.datos.id) : '';
+  return item.accion + '|' + id + '|' + item.encolado;
+}
+
 async function scoutProcesarCola() {
-  const cola = _scoutCargarCola();
-  if (!cola.length) return;
+  const colaInicial = _scoutCargarCola();
+  if (!colaInicial.length) return;
 
-  const pendientes = [];
-  for (const item of cola) {
+  // OJO: antes esta función leía la cola UNA vez al principio y, al
+  // terminar todas las peticiones (que pueden tardar varios segundos si
+  // hay muchas pendientes), sobrescribía el almacenamiento con lo que
+  // había calculado a partir de esa foto inicial. Si mientras tanto el
+  // usuario guardaba otro cambio (scoutEncolar añadía una entrada nueva a
+  // la cola de verdad, en localStorage), esa entrada nueva se perdía sin
+  // avisar: quedaba fuera de la foto inicial, así que la sobrescritura
+  // final la borraba sin haberla subido nunca. Ahora se procesan las
+  // entradas de la foto inicial, pero al final se relee la cola ACTUAL de
+  // localStorage y solo se quitan de ahí, una a una por su clave, las que
+  // de verdad se acaban de procesar — cualquier entrada añadida (o
+  // sustituida por una más reciente del mismo accion+id) durante el
+  // envío se queda intacta, nunca se pierde.
+  const resultados = new Map(); // clave -> {ok, agotado, intentos}
+  for (const item of colaInicial) {
     const resultado = await scoutApiPost(item.accion, item.datos);
-    if (!resultado.ok) {
-      item.intentos = (item.intentos || 0) + 1;
-      if (item.intentos < 10) pendientes.push(item);
-    }
+    const intentos = (item.intentos || 0) + (resultado.ok ? 0 : 1);
+    resultados.set(_scoutClaveItemCola(item), { ok: resultado.ok, agotado: !resultado.ok && intentos >= 10, intentos });
   }
-  _scoutGuardarCola(pendientes);
-  _scoutActualizarBadge(pendientes.length);
 
-  if (pendientes.length === 0 && cola.length > 0) {
+  const colaActual = _scoutCargarCola();
+  const colaFinal = colaActual.filter(item => {
+    const r = resultados.get(_scoutClaveItemCola(item));
+    if (!r) return true; // no es ninguna de las que acabamos de procesar: se queda igual
+    if (r.ok || r.agotado) return false; // subida con éxito, o ya reintentada demasiadas veces: fuera
+    item.intentos = r.intentos;
+    return true; // sigue pendiente, con el contador de intentos al día
+  });
+
+  _scoutGuardarCola(colaFinal);
+  _scoutActualizarBadge(colaFinal.length);
+
+  if (colaFinal.length === 0 && colaInicial.length > 0) {
     _scoutToast('☁️ Todo sincronizado con Google Sheets');
   }
 }
