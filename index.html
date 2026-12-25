@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title id="page-title">Scoutdrive</title>
-<meta name="app-version" content="2026-12-24-16">
+<meta name="app-version" content="2026-12-25-1">
 
 <!-- ── AUTO-ACTUALIZACIÓN — comprueba si hay una versión más reciente
      publicada (al abrir la app y cada vez que se vuelve a ella tras
@@ -118,16 +118,8 @@ body{font-family:'Segoe UI',system-ui,Arial,sans-serif;background:var(--bg);colo
 .voz-aviso{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:900;
   background:var(--bg2);border:1px solid var(--border2);border-radius:10px;
   padding:10px 14px;box-shadow:var(--shadow);font-size:12.5px;color:var(--blanco);
-  display:flex;align-items:center;gap:10px;max-width:92vw;flex-wrap:wrap;}
+  display:flex;align-items:center;gap:10px;max-width:92vw;}
 .voz-confirmacion{border-color:var(--azul);}
-/* Ronda 12 — pulido para móvil: con un resumen largo (p.ej. un nombre +
-   varios apellidos + club) el texto necesita poder partirse en varias
-   líneas en vez de desbordar o encoger el botón "✕ Cancelar" hasta
-   hacerlo ilegible — min-width:0 es necesario para que un flex-item con
-   texto largo pueda encogerse/partirse de verdad en vez de forzar el
-   ancho del contenedor. */
-#voz-confirmacion-texto,#voz-escuchando>span:not(.voz-punto-rec){flex:1 1 auto;min-width:0;word-break:break-word;}
-.voz-aviso button{flex-shrink:0;}
 .voz-punto-rec{width:9px;height:9px;border-radius:50%;background:#f85149;flex-shrink:0;animation:vozPulso 1.2s ease-in-out infinite;}
 .brand{display:flex;align-items:center;gap:10px;cursor:pointer;}
 .brand-logo{width:36px;height:36px;border-radius:7px;object-fit:contain;
@@ -1463,6 +1455,13 @@ body.solo-lectura .ed-panel-form {
   background:var(--bg3);padding:3px 8px;border-radius:5px;white-space:nowrap;}
 .ved-corte-cat{font-size:9.5px;font-weight:700;background:var(--azul-dk);color:#fff;padding:2px 8px;
   border-radius:8px;white-space:nowrap;}
+.ved-corte-zona{font-size:9.5px;font-weight:700;background:#39d3f0;color:#06252c;padding:2px 8px;
+  border-radius:8px;white-space:nowrap;}
+.ved-zonas-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-width:360px;}
+.ved-zona-btn{background:var(--bg3);border:1px solid var(--border);color:var(--blanco);
+  border-radius:6px;padding:10px 6px;font-size:10.5px;cursor:pointer;text-align:center;line-height:1.3;}
+.ved-zona-btn:hover{background:var(--azul-dk);border-color:var(--azul-dk);}
+.ved-zona-btn:active{transform:scale(.96);}
 .ved-corte-etq{font-size:11.5px;color:var(--blanco);flex:1;min-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .ved-corte-acciones{display:flex;gap:5px;flex-wrap:wrap;}
 .ved-corte-orden{display:flex;flex-direction:column;gap:1px;}
@@ -1542,7 +1541,6 @@ body.solo-lectura .ed-panel-form {
   </div>
   <button class="btn b-ghost b-sm" id="btn-voz" onclick="_vozAlternarEscucha()" title="Comando de voz" style="flex-shrink:0;margin-left:8px;display:none">🎙️</button>
   <button class="btn b-ghost b-sm" id="btn-voz-despierta" onclick="_vozAlternarDespierta()" title="«Oye, Scout» desactivado — toca para activarlo" style="flex-shrink:0;margin-left:4px;display:none">👂</button>
-  <button class="btn b-ghost b-sm" id="btn-voz-ayuda" onclick="abrirModalVozAyuda()" title="Qué le puedes decir a la voz" style="flex-shrink:0;margin-left:4px;display:none">❓</button>
   <button class="btn b-ghost b-sm" onclick="confirmarCerrarSesion()" title="Cerrar sesión" style="flex-shrink:0;margin-left:8px">🚪</button>
 </div>
 
@@ -2376,6 +2374,7 @@ body.solo-lectura .ed-panel-form {
     <div class="partidos-filters">
       <select id="vbz-equipo" onchange="renderBuscadorClips()" style="min-width:160px"><option value="">Todos los equipos</option></select>
       <select id="vbz-categoria" onchange="renderBuscadorClips()" style="min-width:170px"><option value="">Todas las categorías</option></select>
+      <select id="vbz-zona" onchange="renderBuscadorClips()" style="min-width:150px"><option value="">Todas las zonas</option></select>
       <select id="vbz-resultado" onchange="renderBuscadorClips()">
         <option value="">Cualquier resultado</option>
         <option value="exito">✅ Éxito</option>
@@ -2473,6 +2472,27 @@ body.solo-lectura .ed-panel-form {
           <button class="btn b-sm" id="ved-botonera-editar-btn" onclick="_vedToggleEdicionBotonera()" style="margin-left:auto">✏️ Editar botones</button>
         </div>
         <div id="ved-etq-rapido-botones"></div>
+      </div>
+    </div>
+
+    <!-- Panel de etiquetado rápido por ZONA del campo — mismo patrón que el
+         de arriba (clip creado al toque, con la misma ventana de tiempo
+         configurada arriba), pero clasificando el corte por EN QUÉ ZONA del
+         campo ocurre (defensiva/media/ofensiva × izquierda/centro/derecha),
+         al estilo de TactiClip. Es una clasificación distinta e
+         independiente de la categoría (fase del juego): un corte puede
+         tener categoría, zona, las dos, o ninguna. No hay que confundirlo
+         con la herramienta de dibujo "▨ Zona" de las herramientas de
+         anotación (esa es un rectángulo libre sobre un fotograma concreto;
+         esto es una etiqueta del clip entero, pensada para poder luego
+         filtrar/contar jugadas por zona en el buscador de clips). -->
+    <div class="ved-etq-rapido" id="ved-zonas-wrap">
+      <div class="ved-etq-rapido-hdr" onclick="_vedToggleZonas()">
+        <span id="ved-zonas-flecha">▶</span> 🗺 Zonas del campo
+        <span style="font-weight:400;color:var(--gris2);font-size:9.5px">— toca una zona para crear un clip ya mismo en este instante, clasificado por dónde ocurre</span>
+      </div>
+      <div class="ved-etq-rapido-body" id="ved-zonas-body" style="display:none">
+        <div class="ved-zonas-grid" id="ved-zonas-grid"></div>
       </div>
     </div>
     </div><!-- /ved-ed-col-video -->
@@ -2741,6 +2761,21 @@ body.solo-lectura .ed-panel-form {
           <optgroup label="⚪ Otros">
             <option>Otra</option>
           </optgroup>
+        </select>
+      </div>
+      <div class="apf">
+        <label>Zona del campo (opcional)</label>
+        <select id="ved-ec-zona">
+          <option value="">(sin zona)</option>
+          <option value="def-izq">Defensiva izquierda</option>
+          <option value="def-cen">Defensiva centro</option>
+          <option value="def-der">Defensiva derecha</option>
+          <option value="med-izq">Media izquierda</option>
+          <option value="med-cen">Media centro</option>
+          <option value="med-der">Media derecha</option>
+          <option value="del-izq">Ofensiva izquierda</option>
+          <option value="del-cen">Ofensiva centro</option>
+          <option value="del-der">Ofensiva derecha</option>
         </select>
       </div>
       <div class="apf">
@@ -3342,90 +3377,6 @@ body.solo-lectura .ed-panel-form {
     <div class="add-partido-footer">
       <button class="btn-cancel-partido" onclick="cerrarModalAddGol()">Cancelar</button>
       <button class="btn-guardar-partido" onclick="guardarGolNuevo()">💾 Guardar gol</button>
-    </div>
-  </div>
-</div>
-
-<!-- ══ MODAL AYUDA DE COMANDOS DE VOZ (Ronda 12) — abierto con el botón
-     ❓ de la barra superior o diciendo "ayuda"/"qué puedo decir" en voz
-     alta (accion:'ayuda_voz'). Contenido estático, agrupado por sección
-     de la app, con un par de ejemplos reales por comando — no pretende
-     listar TODAS las variantes que entiende cada uno (eso está en
-     tests/README.md para quien toque el código), solo dar una idea clara
-     de qué tipo de frases funcionan. ══ -->
-<div class="add-partido-modal" id="modal-voz-ayuda" onclick="if(event.target===this)cerrarModalVozAyuda()">
-  <div class="add-partido-box" style="max-width:560px">
-    <div class="add-partido-hdr">
-      <span>🎙️ Qué le puedes decir a la voz</span>
-      <button style="background:none;border:none;color:var(--gris);cursor:pointer;font-size:18px" onclick="cerrarModalVozAyuda()">✕</button>
-    </div>
-    <div class="add-partido-body">
-      <p style="font-size:11px;color:var(--gris);line-height:1.5;margin:-4px 0 14px">
-        Pulsa 🎙️ (o di "Oye, Scout" si lo tienes activado), espera el pitido
-        y di una de estas frases, con tus propios nombres en vez de los de
-        ejemplo. Tras entenderla tienes ~2 segundos para cancelarla con el
-        aviso que aparece abajo, antes de que se ejecute.
-      </p>
-      <div class="apf">
-        <label>🧭 Moverte por la app</label>
-        <p style="font-size:11px;color:var(--gris2);line-height:1.6;margin:0">
-          "ve a goles" · "llévame a partidos" · "abre el equipo Gironense"
-          · "abre el partido contra el Gironense" · "partido jornada 16"
-        </p>
-      </div>
-      <div class="apf">
-        <label>👤 Jugadores y equipos</label>
-        <p style="font-size:11px;color:var(--gris2);line-height:1.6;margin:0">
-          "busca a Sergio Peredo" · "la plantilla del Gironense" · "el
-          dorsal 9 del Gironense" · "alineación del Gironense en la
-          jornada 3"
-        </p>
-      </div>
-      <div class="apf">
-        <label>⚽ Goles</label>
-        <p style="font-size:11px;color:var(--gris2);line-height:1.6;margin:0">
-          "goles a favor del Gironense" · "filtra los goles de Sergio
-          Peredo" · "añade un gol de Sergio Peredo"
-        </p>
-      </div>
-      <div class="apf">
-        <label>🆕 Crear jugador/equipo (admin)</label>
-        <p style="font-size:11px;color:var(--gris2);line-height:1.6;margin:0">
-          "crea un jugador llamado Marcos Villalba" · "crea un equipo
-          llamado Atlético Estrella"
-        </p>
-      </div>
-      <div class="apf">
-        <label>🔭 Scouting</label>
-        <p style="font-size:11px;color:var(--gris2);line-height:1.6;margin:0">
-          "crea una lista" · "abre la lista Extremos LNFS" · "filtra por
-          delanteros" · "selecciona a Nuria Portillo" · "quita a Nuria
-          Portillo de la lista" · "borra la lista"
-        </p>
-      </div>
-      <div class="apf">
-        <label>✂️ Edición de vídeo</label>
-        <p style="font-size:11px;color:var(--gris2);line-height:1.6;margin:0">
-          "marca inicio" / "marca fin" · "corta ahora y es transición
-          ofensiva" · "cambia la categoría a córner" · "deshaz eso"
-        </p>
-      </div>
-      <div class="apf">
-        <label>🔍 Buscador de clips</label>
-        <p style="font-size:11px;color:var(--gris2);line-height:1.6;margin:0">
-          "busca clips de ataque organizado del Gironense" · "busca clips
-          con resultado éxito"
-        </p>
-      </div>
-      <div class="apf" style="margin-bottom:0">
-        <label>👂 Activación "Oye, Scout"</label>
-        <p style="font-size:11px;color:var(--gris2);line-height:1.6;margin:0">
-          Actívalo en Configuración o con el botón 👂, y di "Oye, Scout" +
-          cualquiera de las frases de arriba, todo junto o en dos frases
-          seguidas — el botón 🎙️ sigue funcionando igual, esto es solo
-          una forma más de activarlo.
-        </p>
-      </div>
     </div>
   </div>
 </div>
@@ -16057,8 +16008,6 @@ function abrirModalAddGol(){
   document.getElementById('modal-add-gol').classList.add('open');
 }
 function cerrarModalAddGol(){ document.getElementById('modal-add-gol').classList.remove('open'); }
-function abrirModalVozAyuda(){ document.getElementById('modal-voz-ayuda').classList.add('open'); }
-function cerrarModalVozAyuda(){ document.getElementById('modal-voz-ayuda').classList.remove('open'); }
 function _agLoadVideoFile(e){
   const f=e.target.files[0]; if(!f) return;
   if(_agClipTmp.blobURL){ URL.revokeObjectURL(_agClipTmp.blobURL); if(_agClipTmp.id!=null) delete _clipBlobRegistro()[_agClipTmp.id]; }
@@ -18435,6 +18384,76 @@ function _vedGrupoDeCategoria(categoria){
   return _VED_FASES_JUEGO[_VED_FASES_JUEGO.length-1];
 }
 
+// ── ZONAS DEL CAMPO — clasificación rápida de un clip por dónde ocurre ──
+// Rejilla fija de 9 zonas (3 franjas de profundidad × 3 carriles), al
+// estilo del etiquetado por zonas de TactiClip. Es una clasificación del
+// CLIP ENTERO (corte.zona, un id de texto), igual de "ligera" que la
+// categoría — no hay que confundirla con la herramienta de dibujo "▨
+// Zona" de las herramientas de anotación, que es un rectángulo libre
+// dibujado a mano sobre un fotograma concreto (corte.dibujos); las dos
+// conviven sin pisarse. El orden de la lista es el de lectura de la
+// rejilla 3×3 (arriba-izquierda a abajo-derecha), igual que se pintan los
+// botones en _vedRenderZonas().
+const _VED_ZONAS_CAMPO=[
+  {id:'def-izq',label:'Defensiva izquierda'},{id:'def-cen',label:'Defensiva centro'},{id:'def-der',label:'Defensiva derecha'},
+  {id:'med-izq',label:'Media izquierda'},{id:'med-cen',label:'Media centro'},{id:'med-der',label:'Media derecha'},
+  {id:'del-izq',label:'Ofensiva izquierda'},{id:'del-cen',label:'Ofensiva centro'},{id:'del-der',label:'Ofensiva derecha'},
+];
+function _vedEtiquetaZona(zonaId){
+  const z=_VED_ZONAS_CAMPO.find(z=>z.id===zonaId);
+  return z?z.label:'';
+}
+const VED_ZONAS_PLEGADO_KEY='scout_ved_zonas_plegado_v1';
+function _vedRenderZonas(){
+  const wrap=document.getElementById('ved-zonas-grid'); if(!wrap) return;
+  wrap.innerHTML=_VED_ZONAS_CAMPO.map(z=>
+    `<button type="button" class="ved-zona-btn" onclick="_vedEtiquetarZona('${z.id}')" title="Crear un clip ahora mismo en la zona: ${eH(z.label)}">${eH(z.label)}</button>`
+  ).join('');
+}
+// Plegado/desplegado igual que el panel de etiquetado rápido de arriba,
+// con su propia clave de localStorage (son dos paneles independientes,
+// cada uno se pliega por su cuenta).
+function _vedToggleZonas(){
+  const body=document.getElementById('ved-zonas-body');
+  const plegarAhora=body.style.display!=='none';
+  body.style.display=plegarAhora?'none':'block';
+  document.getElementById('ved-zonas-flecha').textContent=plegarAhora?'▶':'▼';
+  localStorage.setItem(VED_ZONAS_PLEGADO_KEY,plegarAhora?'si':'no');
+}
+// Se llama desde abrirEditorVideo, igual que _vedAplicarEtiquetadoRapidoUI.
+function _vedAplicarZonasUI(){
+  const plegado=localStorage.getItem(VED_ZONAS_PLEGADO_KEY)!=='no'; // plegado por defecto la primera vez
+  document.getElementById('ved-zonas-body').style.display=plegado?'none':'block';
+  document.getElementById('ved-zonas-flecha').textContent=plegado?'▶':'▼';
+  _vedRenderZonas();
+}
+// Crea un corte nuevo, igual que _vedEtiquetarRapido (misma ventana de
+// tiempo -antes/+después configurada en "⚡ Etiquetado rápido" — se
+// reutiliza la misma, no tiene sentido duplicar ese control), pero
+// clasificado por zona del campo en vez de por fase del juego. Las dos
+// clasificaciones son independientes: un corte creado aquí no tiene
+// categoría todavía (se le puede poner después con "✎ Renombrar", igual
+// que a cualquier otro corte), y uno creado con los botones de categoría
+// no tiene zona hasta que se le ponga a mano ahí mismo.
+function _vedEtiquetarZona(zonaId){
+  const proyecto=_vedProyectoActual(); if(!proyecto) return;
+  const video=document.getElementById('ved-video');
+  if(!video||!isFinite(video.duration)||!video.duration){ toast('Todavía no se ha cargado el vídeo',true); return; }
+  const ahora=video.currentTime;
+  const ventana=_vedVentanaEtiquetadoRapido();
+  let inicio=Math.max(0,ahora-ventana.pre);
+  let fin=Math.min(video.duration,ahora+ventana.post);
+  if(fin-inicio<0.3){
+    fin=Math.min(video.duration,inicio+0.3);
+    if(fin-inicio<0.3){ toast('El vídeo es demasiado corto para esta ventana de tiempo',true); return; }
+  }
+  if(!proyecto.cortes) proyecto.cortes=[];
+  proyecto.cortes.push({id:_vedId('corte'),inicio,fin,categoria:'',zona:zonaId,etiqueta:'',resultado:'',dibujos:[]});
+  saveVDB();
+  renderCortesList();
+  toast('🗺 «'+_vedEtiquetaZona(zonaId)+'» — clip creado ('+_vedFormatoTiempo(inicio)+' – '+_vedFormatoTiempo(fin)+')');
+}
+
 // ── BUSCADOR "CLIPS POR FASE, ENTRE PARTIDOS" ──────────────────────
 // Una "playlist" al estilo Metrica/Once Sport: reúne los cortes de TODOS
 // los proyectos de vídeo (no solo el que se tenga abierto) y deja
@@ -18478,6 +18497,14 @@ function _vedPoblarFiltrosBuscador(){
         `<option value="${eH(c)}">${eH(c)}</option>`).join('')+'</optgroup>').join('');
     selCat.dataset.poblado='1';
   }
+  const selZona=document.getElementById('vbz-zona');
+  // Igual que las categorías: la lista de zonas es fija, se construye una
+  // sola vez.
+  if(selZona && !selZona.dataset.poblado){
+    selZona.innerHTML='<option value="">Todas las zonas</option>'+_VED_ZONAS_CAMPO.map(z=>
+      `<option value="${eH(z.id)}">${eH(z.label)}</option>`).join('');
+    selZona.dataset.poblado='1';
+  }
 }
 let _vedBuscadorSeleccionados=new Set(); // claves "proyectoId|||corteId"
 function _vedClaveBuscador(proyectoId,corteId){ return proyectoId+'|||'+corteId; }
@@ -18485,12 +18512,14 @@ function renderBuscadorClips(){
   const wrap=document.getElementById('vbz-resultados'); if(!wrap) return;
   const equipo=document.getElementById('vbz-equipo')?.value||'';
   const categoria=document.getElementById('vbz-categoria')?.value||'';
+  const zona=document.getElementById('vbz-zona')?.value||'';
   const resultado=document.getElementById('vbz-resultado')?.value||'';
   const q=(document.getElementById('vbz-buscar')?.value||'').trim().toLowerCase();
 
   const items=_vedTodosLosCortesConContexto().filter(x=>{
     if(equipo && !(x.partido&&(x.partido.local===equipo||x.partido.visitante===equipo))) return false;
     if(categoria && x.corte.categoria!==categoria) return false;
+    if(zona && x.corte.zona!==zona) return false;
     if(resultado && x.corte.resultado!==resultado) return false;
     if(q && !(x.corte.etiqueta||'').toLowerCase().includes(q)) return false;
     return true;
@@ -18526,6 +18555,7 @@ function renderBuscadorClips(){
         <span class="ved-corte-cat" title="Partido">🎬 ${eH(partidoLbl)}</span>
         <span class="ved-corte-rango">${_vedFormatoTiempo(x.corte.inicio)}–${_vedFormatoTiempo(x.corte.fin)}</span>
         ${x.corte.categoria?`<span class="ved-corte-cat">${eH(x.corte.categoria)}</span>`:''}
+        ${x.corte.zona?`<span class="ved-corte-zona" title="Zona del campo">🗺 ${eH(_vedEtiquetaZona(x.corte.zona))}</span>`:''}
         ${_vedBadgeResultado(x.corte.resultado)}
         <span class="ved-corte-etq">${eH(x.corte.etiqueta||'')}</span>
         <div class="ved-corte-acciones">
@@ -18761,6 +18791,7 @@ async function abrirEditorVideo(id){
   window.addEventListener('resize',_vedRedibujarOverlay);
   _vedAplicarColumnaCortesPlegada();
   _vedAplicarEtiquetadoRapidoUI();
+  _vedAplicarZonasUI();
   renderCortesList();
 }
 
@@ -19453,6 +19484,7 @@ function _vedAbrirEditarCorte(corteId){
   if(!corte) return;
   document.getElementById('ved-ec-corte-id').value=corteId;
   document.getElementById('ved-ec-categoria').value=corte.categoria||'';
+  document.getElementById('ved-ec-zona').value=corte.zona||'';
   document.getElementById('ved-ec-etiqueta').value=corte.etiqueta||'';
   document.getElementById('ved-ec-inicio').value=(corte.inicio||0).toFixed(1);
   document.getElementById('ved-ec-fin').value=(corte.fin||0).toFixed(1);
@@ -19484,6 +19516,7 @@ function _vedGuardarEdicionCorte(){
     corte.fin=nuevoFin;
   }
   corte.categoria=document.getElementById('ved-ec-categoria').value||'';
+  corte.zona=document.getElementById('ved-ec-zona').value||'';
   corte.etiqueta=(document.getElementById('ved-ec-etiqueta').value||'').trim();
   corte.resultado=document.getElementById('ved-ec-resultado').value||'';
   saveVDB();
@@ -19636,6 +19669,7 @@ function renderCortesList(){
         <span class="ved-corte-asa" draggable="true" title="Mantén pulsado y arrastra para reordenar dentro de la carpeta" ondragstart="_vedCorteDragStart(event,'${c.id}')" ondragend="_vedCorteDragEnd(event)">⠿</span>
         <span class="ved-corte-rango">${_vedFormatoTiempo(c.inicio)}–${_vedFormatoTiempo(c.fin)}</span>
         ${c.categoria?`<span class="ved-corte-cat">${eH(c.categoria)}</span>`:''}
+        ${c.zona?`<span class="ved-corte-zona" title="Zona del campo">🗺 ${eH(_vedEtiquetaZona(c.zona))}</span>`:''}
         ${_vedBadgeResultado(c.resultado)}
         <span class="ved-corte-etq">${eH(c.etiqueta||'')}</span>
         <div class="ved-corte-acciones">
@@ -22633,22 +22667,8 @@ function _vozInterpretarComando(textoOriginal){
   if(!texto) return null;
   const norm=_normalizarBusqueda(texto);
 
-  // "Ayuda" — comando META (Ronda 12), comprobado el PRIMERO de todos a
-  // propósito: es la única forma de descubrir qué se puede decir sin
-  // tener que leer código ni el README de tests, así que si alguien lo
-  // pide tiene que ganar siempre, sin que ningún otro comando se lo
-  // "robe" por casualidad.
-  if(/\b(ayuda|ayudame)\b/.test(norm)||
-     (/\bque\b/.test(norm)&&/\b(puedo decir|puedo pedir|comandos hay|me entiendes)\b/.test(norm))||
-     (/\bcomo funciona/.test(norm)&&/\bvoz\b/.test(norm))){
-    return {accion:'ayuda_voz',resumen:'Mostrar la ayuda de comandos de voz'};
-  }
   if(/\b(deshaz|deshacer|borra el ultimo|quita el ultimo)\b/.test(norm)){
-    // El resumen es genérico a propósito — qué se deshaga de verdad
-    // depende de en qué pantalla se esté (ver _vozEjecutarAccion): el
-    // último clip si se está en el editor de vídeo, o si no, la última
-    // acción de voz reversible que hubiera (Ronda 12).
-    return {accion:'deshacer_ultima_accion',resumen:'Deshacer la última acción'};
+    return {accion:'deshacer_corte',resumen:'Deshacer el último clip creado'};
   }
   if(/\bmarca(r)?\b/.test(norm)&&/\b(inicio|principio)\b/.test(norm)){
     return {accion:'marcar_inicio',resumen:'Marcar inicio del corte en el instante actual'};
@@ -23258,30 +23278,6 @@ function _vozAbrirFichaEquipo(eq,temporadaTexto){
   toast('📅 '+eq.nom+' ('+tempResuelta+'): PJ '+(s.pj||0)+' · GF '+(s.gf||0)+' · GC '+(s.gc||0)+' — la ficha solo puede mostrar la temporada en curso ('+(eq.temp||'—')+'); el histórico completo está en la tabla "Trayectoria" de más abajo.');
 }
 
-// ── 🔙 "Deshaz eso" GENÉRICO, fuera del editor de vídeo (Ronda 12). Antes
-// "deshaz/deshacer" solo sabía deshacer el último clip creado
-// (_vedDeshacerUltimoCorte, que sigue intacta y con prioridad si se dice
-// estando dentro del editor) — fuera de ahí, fallaba siempre con un
-// aviso. Se añade un registro de "la última acción de voz reversible"
-// (una sola casilla, no una pila — "deshaz" deshace SOLO lo último, igual
-// que cualquier otro "deshacer"), que cada comando reversible rellena
-// justo DESPUÉS de ejecutarse de verdad (nunca antes, para no registrar
-// algo que al final no llegó a pasar por una desambiguación cancelada).
-// Límite explícito que se respeta aquí, igual que en toda la app: la voz
-// NUNCA borra un jugador/equipo/partido/lista ya GUARDADO (decisión
-// explícita de la Ronda 10) — todo lo que esto deshace o bien no había
-// llegado a guardarse todavía (un alta con el formulario abierto sin
-// pulsar "Guardar"/"Guardar gol"), o ya era algo que la propia voz podía
-// hacer sin más (p.ej. "quita a Fulano de la lista" ya existe como
-// comando aparte — no hacía falta meterlo aquí también). Cualquier OTRA
-// acción de voz (incluida una desambiguación resuelta) limpia este
-// registro antes de ejecutarse, para que "deshaz" nunca deshaga algo
-// viejo por sorpresa si han pasado más comandos de voz por en medio.
-let _vozUltimaAccionReversible=null; // {etiqueta,deshacer:fn} o null
-function _vozRegistrarDeshacer(etiqueta,deshacer){
-  _vozUltimaAccionReversible={etiqueta,deshacer};
-}
-
 // ── Ejecuta la acción ya interpretada (y ya confirmada / tras los ~2s sin
 // cancelar). Los 4 comandos del editor de vídeo (deshacer/marcar/cortar)
 // exigen que ya haya un proyecto de vídeo abierto — igual que ya exigían
@@ -23290,7 +23286,6 @@ function _vozRegistrarDeshacer(etiqueta,deshacer){
 // administradores en esta app; se deja tal cual, por voz o a mano).
 function _vozEjecutarAccion(comando){
   if(!comando) return;
-  if(comando.accion!=='deshacer_ultima_accion') _vozUltimaAccionReversible=null;
   // OJO: las vistas de esta app nunca se quitan del DOM, solo se ocultan
   // (clase "on" en navTo) — así que comprobar solo
   // `document.getElementById('ved-video')` daría un falso positivo en
@@ -23298,24 +23293,9 @@ function _vozEjecutarAccion(comando){
   // viendo "Jugadores". Hay que comprobar también `currentSection`.
   const enEditorDeVideo=currentSection==='edicion-video-ed'&&!!_vedProyectoActual();
   switch(comando.accion){
-    case 'ayuda_voz':
-      // Puramente informativo — disponible para cualquiera, sin ningún
-      // gateado de permisos (igual que el resto de navegación por voz).
-      abrirModalVozAyuda();
-      return;
-    case 'deshacer_ultima_accion':
-      // Dentro del editor de vídeo, "deshaz" siempre deshace el último
-      // clip (comportamiento de siempre, sin cambios) — fuera de ahí, se
-      // deshace la última acción de voz reversible registrada, si hay
-      // alguna (ver _vozRegistrarDeshacer más arriba).
-      if(enEditorDeVideo){ _vedDeshacerUltimoCorte(); return; }
-      if(_vozUltimaAccionReversible){
-        const pendiente=_vozUltimaAccionReversible;
-        _vozUltimaAccionReversible=null;
-        pendiente.deshacer();
-        return;
-      }
-      toast('No hay ninguna acción de voz reciente que deshacer',true);
+    case 'deshacer_corte':
+      if(!enEditorDeVideo){ toast('Este comando solo funciona dentro del editor de vídeo — abre primero un partido',true); return; }
+      _vedDeshacerUltimoCorte();
       return;
     case 'marcar_inicio':
       if(!enEditorDeVideo){ toast('Este comando solo funciona dentro del editor de vídeo — abre primero un partido',true); return; }
@@ -23534,13 +23514,6 @@ function _vozEjecutarAccion(comando){
         if(jugador&&inputJugador) inputJugador.value=(jugador.nom+' '+jugador.ape).trim()+' — '+(jugador.club||'Sin club');
         _agActualizarPartidos();
         toast('⚽ Rellena el resto del gol y guarda cuando esté listo'+(equipoFinal?' («'+equipoFinal+'»)':''));
-        // Nada se ha guardado todavía (solo se guarda al pulsar "💾
-        // Guardar gol") — "deshaz" simplemente cierra el modal sin tocar
-        // ningún dato (Ronda 12, ver _vozRegistrarDeshacer).
-        _vozRegistrarDeshacer('añadir gol'+(equipoFinal?' («'+equipoFinal+'»)':''),()=>{
-          cerrarModalAddGol();
-          toast('↩️ Se ha cerrado "Añadir gol" sin guardar nada');
-        });
       };
       if(!comando.texto){ continuarConModal(null,''); return; }
       const mencionaNombre=_vozAlgunaPalabraCoincideNombreJugador(comando.texto);
@@ -23615,13 +23588,6 @@ function _vozEjecutarAccion(comando){
         if(inputApe) inputApe.value=apellido;
       }
       toast('🆕 Rellena el resto de la ficha y guarda cuando esté lista');
-      // nuevoJ() no guarda nada en jDB por sí sola (eso solo pasa al
-      // pulsar "Guardar" en la ficha) — "deshaz" simplemente vuelve a
-      // Inicio sin guardar, no borra ningún jugador de verdad (Ronda 12).
-      _vozRegistrarDeshacer('crear jugador'+(comando.nombre?' «'+comando.nombre+'»':''),()=>{
-        navTo('inicio');
-        toast('↩️ Alta de jugador descartada (no se había guardado)');
-      });
       return;
     }
     case 'crear_equipo': {
@@ -23632,12 +23598,6 @@ function _vozEjecutarAccion(comando){
       const inputNom=document.getElementById('enom');
       if(comando.nombre&&inputNom) inputNom.value=comando.nombre;
       toast('🆕 Rellena el resto de la ficha y guarda cuando esté lista');
-      // Mismo motivo que en crear_jugador: nuevoE() no guarda nada hasta
-      // pulsar "Guardar" — nada que borrar de verdad.
-      _vozRegistrarDeshacer('crear equipo'+(comando.nombre?' «'+comando.nombre+'»':''),()=>{
-        navTo('inicio');
-        toast('↩️ Alta de equipo descartada (no se había guardado)');
-      });
       return;
     }
     case 'alineacion_equipo': {
@@ -23820,8 +23780,6 @@ function _vozInicializar(){
   if(btn) btn.style.display=disponible?'':'none';
   const btnDespierta=document.getElementById('btn-voz-despierta');
   if(btnDespierta) btnDespierta.style.display=disponible?'':'none';
-  const btnAyuda=document.getElementById('btn-voz-ayuda');
-  if(btnAyuda) btnAyuda.style.display=disponible?'':'none';
   if(!disponible) return;
   let guardado=false;
   try{ guardado=localStorage.getItem(VOZ_DESPIERTA_KEY)==='1'; }catch(e){}
@@ -24036,34 +23994,6 @@ function _vozAlternarDespierta(forzar){
     _vozDespiertaPararInterno();
   }
 }
-// ── Ronda 12 — mitigación (no garantía: no hay forma de probar esto de
-// verdad en un iPhone real desde este entorno) para un fallo conocido de
-// la Web Speech API en segundo plano: al bloquear la pantalla, cambiar de
-// app o (en una PWA instalada) minimizarla, iOS/Safari puede matar el
-// reconocedor SIN disparar "onend" (así que el reinicio automático de
-// siempre, que depende de "onend", nunca llega a saltar) — al volver a
-// primer plano, `_vozDespiertaRecognition` se queda "pensando" que sigue
-// en marcha aunque el navegador ya lo haya cortado de verdad. Se
-// comprueba aquí y, si estaba encendido el interruptor, se fuerza a
-// null antes de reintentar — _vozDespiertaArrancar() ya es seguro de
-// llamar de más (sus propias comprobaciones no hacen nada si de verdad
-// seguía en marcha o si el interruptor está apagado).
-function _vozDespiertaAlVolverAPrimerPlano(){
-  if(!_vozDespiertaActiva||document.hidden) return;
-  if(_vozDespiertaRecognition){
-    // No hay forma fiable de "preguntarle" al reconocedor si de verdad
-    // sigue vivo — se fuerza un reinicio limpio igualmente; si en
-    // realidad SÍ seguía escuchando, el navegador se limita a cortar la
-    // sesión anterior al llamar start() en una nueva instancia, sin más
-    // efecto visible que una pequeñísima interrupción.
-    try{ _vozDespiertaRecognition.onend=null; _vozDespiertaRecognition.stop(); }catch(e){}
-    _vozDespiertaRecognition=null;
-  }
-  _vozDespiertaArrancar();
-}
-document.addEventListener('visibilitychange',_vozDespiertaAlVolverAPrimerPlano);
-window.addEventListener('pageshow',_vozDespiertaAlVolverAPrimerPlano);
-window.addEventListener('focus',_vozDespiertaAlVolverAPrimerPlano);
 
 // ── Desambiguación por voz — pedido por el usuario: "que lo deduzca o me
 // pregunte si duda". Cuando _vozResolverConDuda (más abajo) detecta que
