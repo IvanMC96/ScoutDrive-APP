@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title id="page-title">Scoutdrive</title>
-<meta name="app-version" content="2026-12-25-2">
+<meta name="app-version" content="2026-12-27-3">
 
 <!-- ── AUTO-ACTUALIZACIÓN — comprueba si hay una versión más reciente
      publicada (al abrir la app y cada vez que se vuelve a ella tras
@@ -128,6 +128,29 @@ body{font-family:'Segoe UI',system-ui,Arial,sans-serif;background:var(--bg);colo
 .brand-txt h1{font-size:15px;font-weight:800;color:var(--blanco);transition:color .15s;}
 .brand-txt p{font-size:10px;color:var(--gris);}
 .nav-tabs{display:flex;gap:2px;background:var(--bg3);border-radius:8px;padding:3px;}
+/* Menú "⋯ Más" del topbar — ver el <span id="topbar-mas-wrap"> junto al
+   botón de cerrar sesión. Inerte en escritorio: no ocupa sitio ni se ve. */
+.topbar-mas-wrap{display:none;position:relative;}
+.topbar-mas-menu{display:none;}
+/* Botón "Borrar todo" de Jugadores/Equipos — ver actualizarPanelAdmin().
+   Antes era un botón rojo sólido más, del mismo tamaño, pegado a los
+   filtros de búsqueda/exportación: un despiste (o un toque en móvil)
+   podía acabar ahí antes que en el filtro de al lado. Ahora es un botón
+   "fantasma" (solo texto rojo, sin relleno) y además se empuja al final
+   de la barra con separación, para que quede claramente aparte de las
+   acciones normales de cada día. Sigue haciendo exactamente lo mismo al
+   pulsarlo (pide confirmación y solo funciona para administradores). */
+.btn-peligro-sutil{background:transparent;color:var(--rojo-cl);border:1px solid rgba(248,81,73,.35);margin-left:auto;}
+.btn-peligro-sutil:hover{background:rgba(248,81,73,.1);border-color:var(--rojo);}
+/* El cajón lateral (☰) repetía, en escritorio, exactamente las mismas
+   pestañas que ya están siempre visibles en la barra superior — aquí
+   solo ocultamos esa lista duplicada cuando hay sitio de sobra para ver
+   las pestañas arriba (≥681px). En móvil se mantiene: ahí sí sirve de
+   atajo rápido sin tener que deslizar la barra de pestañas. El buscador
+   "Ir a un club" del cajón no se toca, en ningún ancho. */
+@media(min-width:681px){
+  #drawer-secciones{display:none;}
+}
 .nav-tab{padding:6px 16px;border-radius:6px;font-size:12px;font-weight:600;
   color:var(--gris);cursor:pointer;transition:all .15s;border:none;background:transparent;font-family:inherit;}
 .nav-tab:hover{color:var(--blanco);}
@@ -1543,7 +1566,26 @@ body.solo-lectura .ed-panel-form {
   </div>
   <button class="btn b-ghost b-sm" id="btn-voz" onclick="_vozAlternarEscucha()" title="Comando de voz" style="flex-shrink:0;margin-left:8px;display:none">🎙️</button>
   <button class="btn b-ghost b-sm" id="btn-voz-despierta" onclick="_vozAlternarDespierta()" title="«Oye, Scout» desactivado — toca para activarlo" style="flex-shrink:0;margin-left:4px;display:none">👂</button>
-  <button class="btn b-ghost b-sm" onclick="confirmarCerrarSesion()" title="Cerrar sesión" style="flex-shrink:0;margin-left:8px">🚪</button>
+  <button class="btn b-ghost b-sm" id="btn-voz-ayuda" onclick="abrirModalVozAyuda()" title="Qué le puedes decir a la voz" style="flex-shrink:0;margin-left:4px;display:none">❓</button>
+  <button class="btn b-ghost b-sm" id="btn-logout" onclick="confirmarCerrarSesion()" title="Cerrar sesión" style="flex-shrink:0;margin-left:8px">🚪</button>
+
+  <!-- ── Menú "⋯ Más" — SOLO visible en móvil (≤680px), ver CSS .topbar-mas-wrap.
+       Agrupa ahí los botones de voz y "Cerrar sesión" (que en móvil se amontonaban
+       en una segunda fila entera encima del contenido) sin duplicar su lógica:
+       cada entrada llama literalmente a la misma función que su botón original,
+       y al abrir el menú se copia si cada entrada de voz debe verse o no mirando
+       el botón original (_vozInit* decide eso en otro sitio; aquí solo se lee,
+       nunca se toca esa detección). En escritorio esto no existe visualmente
+       (display:none por defecto) y el topbar queda exactamente igual que antes. -->
+  <span class="topbar-mas-wrap" id="topbar-mas-wrap">
+    <button class="btn b-ghost b-sm topbar-mas-btn" id="btn-topbar-mas" onclick="toggleTopbarMas()" title="Más opciones" style="flex-shrink:0;margin-left:4px">⋯</button>
+    <div class="topbar-mas-menu" id="topbar-mas-menu">
+      <button id="mas-voz" onclick="_vozAlternarEscucha();cerrarTopbarMas()">🎙️ Comando de voz</button>
+      <button id="mas-voz-despierta" onclick="_vozAlternarDespierta();cerrarTopbarMas()">👂 «Oye, Scout»</button>
+      <button id="mas-voz-ayuda" onclick="abrirModalVozAyuda();cerrarTopbarMas()">❓ Ayuda de voz</button>
+      <button onclick="confirmarCerrarSesion()">🚪 Cerrar sesión</button>
+    </div>
+  </span>
 </div>
 
 <!-- ── 🎙️ COMANDOS DE VOZ — dos avisos flotantes, siempre por encima de
@@ -1731,7 +1773,7 @@ body.solo-lectura .ed-panel-form {
     </select>
     <button class="btn b-ghost b-sm" onclick="xBDJExcel()">📊 Exportar BD</button>
     <button class="btn b-ghost b-sm" onclick="abrirModalDuplicados()" title="Busca fichas de jugador que probablemente sean la misma persona duplicada (mismo club y dorsal, o nombre casi idéntico) y deja fusionarlas en una sola, sin perder su historial">🔀 Duplicados</button>
-    <button class="btn b-rojo b-sm" onclick="askDelAll('j')">🗑 Borrar todo</button>
+    <button class="btn b-sm btn-peligro-sutil" id="btn-borrar-todo-j" onclick="askDelAll('j')" style="display:none" title="Borra TODOS los jugadores. Solo administradores.">🗑 Borrar todo</button>
   </div>
   <div class="cards-grid" id="j-grid"></div>
 </div>
@@ -2015,7 +2057,7 @@ body.solo-lectura .ed-panel-form {
       <option value="">Todas las temporadas</option>
     </select>
     <button class="btn b-ghost b-sm" onclick="xBDEExcel()">📊 Exportar BD</button>
-    <button class="btn b-rojo b-sm" onclick="askDelAll('e')">🗑 Borrar todo</button>
+    <button class="btn b-sm btn-peligro-sutil" id="btn-borrar-todo-e" onclick="askDelAll('e')" style="display:none" title="Borra TODOS los equipos. Solo administradores.">🗑 Borrar todo</button>
   </div>
   <div class="cards-grid" id="e-grid"></div>
 </div>
@@ -2046,8 +2088,8 @@ body.solo-lectura .ed-panel-form {
     <div class="ed-tabs-right">
       <button class="btn b-ghost b-sm" onclick="xExcel()" title="Exportar Excel (resumen del equipo)">📊 Excel</button>
       <button class="btn b-ghost b-sm" id="btn-pdf-ed-e" onclick="xPDF()" title="Exportar PDF (resumen del equipo)">📄 PDF</button>
-      <button class="btn b-ghost b-sm" onclick="xPlantillaExcel()" title="Excel con TODOS los jugadores de la plantilla de golpe">👥 Excel</button>
-      <button class="btn b-ghost b-sm" onclick="xPlantillaPDF()" title="PDF con TODOS los jugadores de la plantilla de golpe">👥 PDF</button>
+      <button class="btn b-ghost b-sm" onclick="xPlantillaExcel()" title="Excel con TODOS los jugadores de la plantilla de golpe">👥 Excel plantilla</button>
+      <button class="btn b-ghost b-sm" onclick="xPlantillaPDF()" title="PDF con TODOS los jugadores de la plantilla de golpe">👥 PDF plantilla</button>
       <button class="btn b-verde b-sm" onclick="guardarEConFeedback()">💾 Guardar</button>
     </div>
   </div>
@@ -3014,27 +3056,36 @@ body.solo-lectura .ed-panel-form {
   </div>
 </div>
 
-<!-- ══ SCOUTING — listas de seguimiento (dirección deportiva) ══════ -->
+<!-- ══ SCOUTING — panel de dirección deportiva ══════ -->
 <div class="vista db-page" id="v-scouting">
   <div class="db-hdr">
-    <div><div class="db-tit">🔭 Scouting</div><div class="db-sub">Base de datos de jugadores para dirección deportiva — tus listas de seguimiento son privadas, solo las ves tú</div></div>
+    <div><div class="db-tit">🔭 Scouting</div><div class="db-sub">Panel de dirección deportiva — tus datos (listas, presupuesto, representantes) son privados, solo los ves tú</div></div>
     <div class="db-stats">
       <div class="stat-box"><div class="stat-n" id="scout-st-jug">0</div><div class="stat-l">Jugadores</div></div>
       <div class="stat-box"><div class="stat-n" id="scout-st-listas">0</div><div class="stat-l">Mis listas</div></div>
     </div>
   </div>
 
-  <div class="mu-acceso-toggle" style="max-width:420px;margin-bottom:14px">
-    <button type="button" class="mu-acceso-opt" id="scout-tab-buscador" onclick="scoutCambiarSubvista('buscador')">
-      🔍 Buscar jugadores<span>Filtra la base de datos</span>
-    </button>
-    <button type="button" class="mu-acceso-opt" id="scout-tab-listas" onclick="scoutCambiarSubvista('listas')">
-      📋 Mis listas<span>Tus listas de seguimiento</span>
-    </button>
+  <!-- ── PANEL PRINCIPAL (hub visual) ── -->
+  <div id="scout-panel-hub">
+    <div class="cards-grid" id="scout-hub-grid"></div>
+    <div id="scout-hub-pendientes"></div>
   </div>
 
-  <!-- ── BUSCADOR ── -->
-  <div id="scout-panel-buscador">
+  <!-- ── GRUPO: SEGUIMIENTO DE JUGADORES (buscador + mis listas + detalle) ── -->
+  <div id="scout-grupo-seguimiento" style="display:none">
+    <button class="btn b-ghost b-sm" style="margin-bottom:12px" onclick="scoutCambiarSubvista('hub')">← Volver al panel</button>
+    <div class="mu-acceso-toggle" style="max-width:420px;margin-bottom:14px">
+      <button type="button" class="mu-acceso-opt" id="scout-tab-buscador" onclick="scoutCambiarSubvista('buscador')">
+        🔍 Buscar jugadores<span>Filtra la base de datos</span>
+      </button>
+      <button type="button" class="mu-acceso-opt" id="scout-tab-listas" onclick="scoutCambiarSubvista('listas')">
+        📋 Mis listas<span>Tus listas de seguimiento</span>
+      </button>
+    </div>
+
+    <!-- ── BUSCADOR ── -->
+    <div id="scout-panel-buscador">
     <div class="db-bar">
       <input type="search" id="scout-q" placeholder="🔍 Buscar jugador..." oninput="renderScoutingBuscador()">
       <select id="scout-fil-equipo" onchange="renderScoutingBuscador()" style="width:170px;padding:7px 10px;font-size:12px"><option value="">Todos los equipos</option></select>
@@ -3094,6 +3145,25 @@ body.solo-lectura .ed-panel-form {
       <div id="scout-campograma-container"></div>
       <p style="font-size:10px;color:var(--gris);padding:12px 0 24px;text-align:center">El jugador con más prioridad de cada posición ocupa el hueco titular; el resto de esa misma posición aparece junto a él, por orden. Cambia el orden en la pestaña "Jugadores" con las flechas ▲▼.</p>
     </div>
+    </div>
+  </div>
+
+  <!-- ── PRESUPUESTO ── -->
+  <div id="scout-panel-presupuesto" style="display:none">
+    <button class="btn b-ghost b-sm" style="margin-bottom:12px" onclick="scoutCambiarSubvista('hub')">← Volver al panel</button>
+    <div id="scout-presupuesto-cont"></div>
+  </div>
+
+  <!-- ── REPRESENTANTES ── -->
+  <div id="scout-panel-representantes" style="display:none">
+    <button class="btn b-ghost b-sm" style="margin-bottom:12px" onclick="scoutCambiarSubvista('hub')">← Volver al panel</button>
+    <div id="scout-representantes-cont"></div>
+  </div>
+
+  <!-- ── MI PLANTILLA (propia, Sub-23 destacados) ── -->
+  <div id="scout-panel-plantilla" style="display:none">
+    <button class="btn b-ghost b-sm" style="margin-bottom:12px" onclick="scoutCambiarSubvista('hub')">← Volver al panel</button>
+    <div id="scout-plantilla-cont"></div>
   </div>
 </div>
 
@@ -3431,6 +3501,83 @@ body.solo-lectura .ed-panel-form {
     <div class="add-partido-footer">
       <button class="btn-cancel-partido" onclick="cerrarModalAddGol()">Cancelar</button>
       <button class="btn-guardar-partido" onclick="guardarGolNuevo()">💾 Guardar gol</button>
+    </div>
+  </div>
+</div>
+
+<div class="add-partido-modal" id="modal-voz-ayuda" onclick="if(event.target===this)cerrarModalVozAyuda()">
+  <div class="add-partido-box" style="max-width:560px">
+    <div class="add-partido-hdr">
+      <span>🎙️ Qué le puedes decir a la voz</span>
+      <button style="background:none;border:none;color:var(--gris);cursor:pointer;font-size:18px" onclick="cerrarModalVozAyuda()">✕</button>
+    </div>
+    <div class="add-partido-body">
+      <p style="font-size:11px;color:var(--gris);line-height:1.5;margin:-4px 0 14px">
+        Pulsa 🎙️ (o di "Oye, Scout" si lo tienes activado), espera el pitido
+        y di una de estas frases, con tus propios nombres en vez de los de
+        ejemplo. Tras entenderla tienes ~2 segundos para cancelarla con el
+        aviso que aparece abajo, antes de que se ejecute.
+      </p>
+      <div class="apf">
+        <label>🧭 Moverte por la app</label>
+        <p style="font-size:11px;color:var(--gris2);line-height:1.6;margin:0">
+          "ve a goles" · "llévame a partidos" · "abre el equipo Gironense"
+          · "abre el partido contra el Gironense" · "partido jornada 16"
+        </p>
+      </div>
+      <div class="apf">
+        <label>👤 Jugadores y equipos</label>
+        <p style="font-size:11px;color:var(--gris2);line-height:1.6;margin:0">
+          "busca a Sergio Peredo" · "la plantilla del Gironense" · "el
+          dorsal 9 del Gironense" · "alineación del Gironense en la
+          jornada 3"
+        </p>
+      </div>
+      <div class="apf">
+        <label>⚽ Goles</label>
+        <p style="font-size:11px;color:var(--gris2);line-height:1.6;margin:0">
+          "goles a favor del Gironense" · "filtra los goles de Sergio
+          Peredo" · "añade un gol de Sergio Peredo"
+        </p>
+      </div>
+      <div class="apf">
+        <label>🆕 Crear jugador/equipo (admin)</label>
+        <p style="font-size:11px;color:var(--gris2);line-height:1.6;margin:0">
+          "crea un jugador llamado Marcos Villalba" · "crea un equipo
+          llamado Atlético Estrella"
+        </p>
+      </div>
+      <div class="apf">
+        <label>🔭 Scouting</label>
+        <p style="font-size:11px;color:var(--gris2);line-height:1.6;margin:0">
+          "crea una lista" · "abre la lista Extremos LNFS" · "filtra por
+          delanteros" · "selecciona a Nuria Portillo" · "quita a Nuria
+          Portillo de la lista" · "borra la lista"
+        </p>
+      </div>
+      <div class="apf">
+        <label>✂️ Edición de vídeo</label>
+        <p style="font-size:11px;color:var(--gris2);line-height:1.6;margin:0">
+          "marca inicio" / "marca fin" · "corta ahora y es transición
+          ofensiva" · "cambia la categoría a córner" · "deshaz eso"
+        </p>
+      </div>
+      <div class="apf">
+        <label>🔍 Buscador de clips</label>
+        <p style="font-size:11px;color:var(--gris2);line-height:1.6;margin:0">
+          "busca clips de ataque organizado del Gironense" · "busca clips
+          con resultado éxito"
+        </p>
+      </div>
+      <div class="apf" style="margin-bottom:0">
+        <label>👂 Activación "Oye, Scout"</label>
+        <p style="font-size:11px;color:var(--gris2);line-height:1.6;margin:0">
+          Actívalo en Configuración o con el botón 👂, y di "Oye, Scout" +
+          cualquiera de las frases de arriba, todo junto o en dos frases
+          seguidas — el botón 🎙️ sigue funcionando igual, esto es solo
+          una forma más de activarlo.
+        </p>
+      </div>
     </div>
   </div>
 </div>
@@ -7575,7 +7722,7 @@ function renderEDB(){
   if(fTemp)lst=lst.filter(e=>_eFilasTemporada(e).some(f=>f.temp===fTemp));
   if(q)lst=lst.filter(e=>_fuzzyMatch(e.nom+' '+e.liga,q));
   const grid=document.getElementById('e-grid');
-  if(!lst.length){grid.innerHTML=`<div class="empty"><div class="empty-ic">🏟️</div><div style="font-size:14px">${eDBVisible.length?'Sin resultados':'Sin equipos'}</div><div style="font-size:11px;opacity:.7">${eDBVisible.length?'Prueba otro término':'Pulsa "+ Nuevo equipo"'}</div></div>`;actualizarBarraCompararE();return;}
+  if(!lst.length){grid.innerHTML=`<div class="empty"><div class="empty-ic">🏟️</div><div style="font-size:14px">${eDBVisible.length?'Sin resultados':'Sin equipos'}</div><div style="font-size:11px;opacity:.7">${eDBVisible.length?'Prueba otro término':(esAdminActual()?'Pulsa "+ Nuevo equipo"':'Aún no hay equipos registrados')}</div>${(!eDBVisible.length&&esAdminActual())?'<button class="btn b-verde" onclick="nuevoE()">+ Nuevo equipo</button>':''}</div>`;actualizarBarraCompararE();return;}
   grid.innerHTML=lst.map(eq=>{
     // Si hay un filtro de categoría/grupo/temporada activo, la tarjeta
     // muestra los datos de ESA temporada del histórico del club (no
@@ -11464,6 +11611,29 @@ function guardarEConFeedback(){
   .top-right .btn{ padding:7px 10px; font-size:11px; }
   .drawer-panel{ width:86vw; }
 
+  /* Antes, en móvil, los botones de voz (🎙️ 👂 ❓, cuando el navegador los
+     soporta) más "🚪 Cerrar sesión" formaban una fila entera propia,
+     empujando las pestañas (Inicio/Jugadores/...) a una tercera fila antes
+     de ver nada de contenido. Aquí se ocultan esos botones sueltos y se
+     muestra en su lugar un único botón "⋯" que los agrupa en un menú
+     desplegable (ver #topbar-mas-wrap junto al botón de cerrar sesión, y
+     toggleTopbarMas() en el bloque de scripts) — mismas acciones, una
+     fila menos antes de llegar al contenido. En escritorio no cambia nada. */
+  #btn-voz, #btn-voz-despierta, #btn-voz-ayuda, #btn-logout{ display:none !important; }
+  .topbar-mas-wrap{ display:inline-flex; }
+  .topbar-mas-menu{
+    position:absolute; top:100%; right:0; margin-top:6px; z-index:400;
+    background:var(--bg2); border:1px solid var(--border2); border-radius:10px;
+    box-shadow:var(--shadow); min-width:190px; padding:6px;
+    flex-direction:column; gap:2px;
+  }
+  .topbar-mas-menu.open{ display:flex; }
+  .topbar-mas-menu button{
+    background:transparent; border:none; color:var(--blanco); text-align:left;
+    padding:9px 10px; border-radius:7px; font-size:13px; cursor:pointer; font-family:inherit;
+  }
+  .topbar-mas-menu button:hover{ background:var(--bg3); }
+
   .db-hdr{ flex-direction:column; align-items:stretch; }
   .db-stats{ width:100%; }
   .stat-box{ flex:1; }
@@ -11890,6 +12060,19 @@ function guardarEConFeedback(){
   padding:2px 5px; border-radius:10px; box-shadow:0 2px 5px rgba(0,0,0,.3);
   max-width:100%; overflow-wrap:break-word;
 }
+
+/* ── Dirección Deportiva (hub de Scouting) ── */
+/* Resalta a los jugadores Sub-23 en "Mi plantilla" con un anillo/borde
+   naranja — no cambia nada más del chip (mismo tamaño, misma foto). */
+.campo-chip-pos.dd-sub23 .campo-chip-pos-av{ box-shadow:0 0 0 3px var(--naranja-cl),0 3px 10px rgba(0,0,0,.4); }
+.campo-chip-grupo.dd-sub23{ outline:2px solid var(--naranja-cl); outline-offset:2px; border-radius:10px; }
+.campo-banq-chip.dd-sub23 .campo-banq-av{ box-shadow:0 0 0 3px var(--naranja-cl),0 2px 8px rgba(0,0,0,.3); }
+/* Ficha de scouting (salario/coste/pros-contras) desplegable bajo una
+   tarjeta de jugador en una lista de seguimiento. */
+.dd-ficha-scouting{ padding:10px 14px 14px; border-top:1px solid var(--border); background:rgba(0,0,0,.12); }
+/* Registro de conversación con un representante (sustituye a WhatsApp) */
+.dd-rep-msg{ background:var(--bg3); border:1px solid var(--border); border-radius:8px; padding:8px 10px; margin-bottom:6px; font-size:12px; }
+.dd-rep-msg-fecha{ font-size:9px; color:var(--gris); font-weight:700; margin-bottom:3px; }
 
 /* Botones －/＋ de redimensionado a mano de un chip (jugador, grupo o
    patrocinador) en modo edición — anclados a la esquina superior derecha,
@@ -16062,6 +16245,8 @@ function abrirModalAddGol(){
   document.getElementById('modal-add-gol').classList.add('open');
 }
 function cerrarModalAddGol(){ document.getElementById('modal-add-gol').classList.remove('open'); }
+function abrirModalVozAyuda(){ document.getElementById('modal-voz-ayuda').classList.add('open'); }
+function cerrarModalVozAyuda(){ document.getElementById('modal-voz-ayuda').classList.remove('open'); }
 function _agLoadVideoFile(e){
   const f=e.target.files[0]; if(!f) return;
   if(_agClipTmp.blobURL){ URL.revokeObjectURL(_agClipTmp.blobURL); if(_agClipTmp.id!=null) delete _clipBlobRegistro()[_agClipTmp.id]; }
@@ -16719,6 +16904,15 @@ function actualizarPanelAdmin() {
   if (tabAdmin)  tabAdmin.style.display  = esAdmin ? '' : 'none';
   if (tabConfig) tabConfig.style.display = esAdmin ? '' : 'none';
 
+  // Botones "🗑 Borrar todo" de Jugadores/Equipos: antes estaban siempre
+  // visibles para cualquier usuario (el click sí comprobaba el rol, pero
+  // el botón se veía igual para todos) — ahora, igual que las pestañas de
+  // arriba, solo se muestran directamente a quien puede usarlos de verdad.
+  const btnBorrarJ = document.getElementById('btn-borrar-todo-j');
+  const btnBorrarE = document.getElementById('btn-borrar-todo-e');
+  if (btnBorrarJ) btnBorrarJ.style.display = esAdmin ? '' : 'none';
+  if (btnBorrarE) btnBorrarE.style.display = esAdmin ? '' : 'none';
+
   // Guardar referencia global del rol para usarla en renders
   window._esAdmin = esAdmin;
   // La cuenta super admin (ver SCOUT_SUPERADMIN_EMAIL) nunca tiene
@@ -16796,6 +16990,40 @@ document.addEventListener('scroll', (e)=>{
   }
 }, true);
 
+/** Menú "⋯ Más" del topbar (solo visible en móvil, ≤680px — ver CSS).
+ *  Agrupa ahí los botones de voz y "Cerrar sesión" sin duplicar su lógica:
+ *  cada entrada llama a la misma función que su botón original de siempre
+ *  (_vozAlternarEscucha, _vozAlternarDespierta, abrirModalVozAyuda,
+ *  confirmarCerrarSesion).
+ *  Los 3 botones de voz solo existen de verdad si el navegador soporta
+ *  reconocimiento de voz (eso se decide en otro sitio, al iniciar la
+ *  app) — aquí nos limitamos a LEER si ese botón original está oculto o
+ *  no, y a copiar ese mismo estado en su entrada del menú, para no tener
+ *  que tocar ni repetir esa detección aquí. */
+function toggleTopbarMas(){
+  const menu = document.getElementById('topbar-mas-menu');
+  if (!menu) return;
+  const abierto = menu.classList.toggle('open');
+  if (abierto) {
+    ['voz','voz-despierta','voz-ayuda'].forEach(suf=>{
+      const original = document.getElementById('btn-'+suf);
+      const espejo = document.getElementById('mas-'+suf);
+      if (original && espejo) espejo.style.display = (original.style.display === 'none') ? 'none' : '';
+    });
+  }
+}
+function cerrarTopbarMas(){
+  const menu = document.getElementById('topbar-mas-menu');
+  if (menu) menu.classList.remove('open');
+}
+document.addEventListener('click', (e)=>{
+  const menu = document.getElementById('topbar-mas-menu');
+  const btn  = document.getElementById('btn-topbar-mas');
+  if (!menu || !menu.classList.contains('open')) return;
+  if (menu.contains(e.target) || (btn && btn.contains(e.target))) return;
+  cerrarTopbarMas();
+});
+
 /** Devuelve true si el usuario actual es admin */
 function esAdminActual() {
   return window._esAdmin === true;
@@ -16864,8 +17092,9 @@ function usuarioPuedeVerLiga(liga){
 // que ya existe para las ligas (ver mu-scouting-wrap más abajo).
 // ══════════════════════════════════════════════════════════════════
 var scoutListas=[]; // listas del usuario logueado (window.scoutListas — sync-bridge.js las lee/escribe con ese nombre)
-let _scoutSubvista='buscador';       // 'buscador' | 'listas' | 'detalle'
+let _scoutSubvista='hub';       // 'hub' | 'buscador' | 'listas' | 'detalle' | 'presupuesto' | 'representantes' | 'plantilla'
 let _scoutListaAbiertaId=null;
+let _scoutFichaAbierta=new Set(); // ids de jugador con la "ficha de scouting" (salario/coste/pros-contras) desplegada
 let _scoutDetalleSubvista='jugadores'; // 'jugadores' | 'campograma'
 
 /** Clave de localStorage para el CACHÉ LOCAL de las listas — incluye el
@@ -17016,19 +17245,37 @@ function _scoutActualizarFiltroPerfil(){
  *  una lista abierta, que comparte pestaña activa con "Mis listas"). */
 function scoutCambiarSubvista(v){
   _scoutSubvista=v;
-  const panelBuscador=document.getElementById('scout-panel-buscador');
-  const panelListas=document.getElementById('scout-panel-listas');
-  const panelDetalle=document.getElementById('scout-panel-detalle');
-  if(panelBuscador) panelBuscador.style.display=v==='buscador'?'':'none';
-  if(panelListas) panelListas.style.display=v==='listas'?'':'none';
-  if(panelDetalle) panelDetalle.style.display=v==='detalle'?'':'none';
-  const tabBuscador=document.getElementById('scout-tab-buscador');
-  const tabListas=document.getElementById('scout-tab-listas');
-  if(tabBuscador) tabBuscador.classList.toggle('activa',v==='buscador');
-  if(tabListas) tabListas.classList.toggle('activa',v==='listas'||v==='detalle');
-  if(v==='buscador') renderScoutingBuscador();
-  else if(v==='listas') renderScoutingListas();
-  else if(v==='detalle') scoutDetalleSubvista(_scoutDetalleSubvista);
+  const esSeguimiento=(v==='buscador'||v==='listas'||v==='detalle');
+  const panelHub=document.getElementById('scout-panel-hub');
+  const grupoSeguimiento=document.getElementById('scout-grupo-seguimiento');
+  const panelPresupuesto=document.getElementById('scout-panel-presupuesto');
+  const panelRepresentantes=document.getElementById('scout-panel-representantes');
+  const panelPlantilla=document.getElementById('scout-panel-plantilla');
+  if(panelHub) panelHub.style.display=v==='hub'?'':'none';
+  if(grupoSeguimiento) grupoSeguimiento.style.display=esSeguimiento?'':'none';
+  if(panelPresupuesto) panelPresupuesto.style.display=v==='presupuesto'?'':'none';
+  if(panelRepresentantes) panelRepresentantes.style.display=v==='representantes'?'':'none';
+  if(panelPlantilla) panelPlantilla.style.display=v==='plantilla'?'':'none';
+
+  if(esSeguimiento){
+    const panelBuscador=document.getElementById('scout-panel-buscador');
+    const panelListas=document.getElementById('scout-panel-listas');
+    const panelDetalle=document.getElementById('scout-panel-detalle');
+    if(panelBuscador) panelBuscador.style.display=v==='buscador'?'':'none';
+    if(panelListas) panelListas.style.display=v==='listas'?'':'none';
+    if(panelDetalle) panelDetalle.style.display=v==='detalle'?'':'none';
+    const tabBuscador=document.getElementById('scout-tab-buscador');
+    const tabListas=document.getElementById('scout-tab-listas');
+    if(tabBuscador) tabBuscador.classList.toggle('activa',v==='buscador');
+    if(tabListas) tabListas.classList.toggle('activa',v==='listas'||v==='detalle');
+    if(v==='buscador') renderScoutingBuscador();
+    else if(v==='listas') renderScoutingListas();
+    else if(v==='detalle') scoutDetalleSubvista(_scoutDetalleSubvista);
+  }
+  else if(v==='hub') renderScoutHub();
+  else if(v==='presupuesto') renderScoutPresupuesto();
+  else if(v==='representantes') renderScoutRepresentantes();
+  else if(v==='plantilla') renderScoutPlantilla();
 }
 
 // ── Buscador ──────────────────────────────────────────────────────
@@ -17286,9 +17533,53 @@ function renderScoutingListaDetalle(){
     <div class="cards-grid">${grupos[k].map((j,i)=>_scoutFilaJugadorListaHTML(j,i,grupos[k].length)).join('')}</div>
   `).join('') + (faltantes.length?`<p style="font-size:10px;color:var(--gris);margin-top:14px">⚠️ ${faltantes.length} jugador(es) de esta lista ya no existen en la base de datos.</p>`:'');
 }
+function _scoutEntryDeJugadorEnListaActual(jugadorId){
+  const lista=_scoutListaActual(); if(!lista) return null;
+  return (lista.jugadores||[]).find(e=>e.jugadorId===jugadorId)||null;
+}
+/** Abre/cierra la "ficha de scouting" (salario estimado, coste de
+ *  fichaje, pros/contras, representante vinculado) de un jugador DENTRO
+ *  de una lista de seguimiento — pedido por dirección deportiva para
+ *  anotar esos datos sobre cada jugador observado sin tocar para nada
+ *  la ficha global del jugador (jDB), que comparten otras pantallas
+ *  (exportaciones, otros analistas...). Vive en la propia entrada de la
+ *  lista (lista.jugadores[i]), así que viaja con la lista. */
+function scoutToggleFichaScouting(jugadorId){
+  if(_scoutFichaAbierta.has(jugadorId)) _scoutFichaAbierta.delete(jugadorId);
+  else _scoutFichaAbierta.add(jugadorId);
+  renderScoutingListaDetalle();
+}
+function scoutGuardarCampoScouting(jugadorId,campo,valor){
+  const entry=_scoutEntryDeJugadorEnListaActual(jugadorId); if(!entry) return;
+  entry[campo]=valor;
+  const lista=_scoutListaActual();
+  _scoutGuardarListaCambios(lista);
+}
+function scoutGuardarCampoScoutingNumero(jugadorId,campo,valor){
+  const n=parseFloat(valor);
+  scoutGuardarCampoScouting(jugadorId,campo,(Number.isFinite(n)&&n>=0)?n:'');
+}
 function _scoutFilaJugadorListaHTML(j,i,total){
   const avColorCard=j.avColor||colorDeEquipoPorNombre(j.club)||'var(--azul-dk)';
   const av=j.imgJug?`<div class="card-av" style="border-radius:50%;background:var(--bg3)"><img loading="lazy" src="${eH(j.imgJug)}" onerror="this.parentNode.textContent='${eH(ini(j.nom,j.ape)||'?')}'"></div>`:`<div class="card-av" style="border-radius:50%;background:${eH(avColorCard)}">${eH(ini(j.nom,j.ape)||'?')}</div>`;
+  const entry=_scoutEntryDeJugadorEnListaActual(j.id)||{};
+  const abierta=_scoutFichaAbierta.has(j.id);
+  const representantes=_ddCargarRepresentantes();
+  const extraH=abierta?`
+    <div class="dd-ficha-scouting">
+      <div class="db-bar">
+        <div class="fg"><label style="font-size:9px">Salario estimado (€/año)</label><input type="number" min="0" value="${entry.salarioEstimado??''}" onchange="scoutGuardarCampoScoutingNumero('${eH(j.id)}','salarioEstimado',this.value)" style="width:150px"></div>
+        <div class="fg"><label style="font-size:9px">Coste de fichaje estimado (€)</label><input type="number" min="0" value="${entry.costeFichaje??''}" onchange="scoutGuardarCampoScoutingNumero('${eH(j.id)}','costeFichaje',this.value)" style="width:170px"></div>
+        <div class="fg"><label style="font-size:9px">Representante</label>
+          <select onchange="scoutGuardarCampoScouting('${eH(j.id)}','representanteId',this.value)" style="width:170px">
+            <option value="">Sin asignar</option>
+            ${representantes.map(r=>`<option value="${eH(r.id)}" ${entry.representanteId===r.id?'selected':''}>${eH(r.nombre)}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <div class="fg" style="margin-top:6px"><label style="font-size:9px">✅ Pros</label><textarea onchange="scoutGuardarCampoScouting('${eH(j.id)}','pros',this.value)" style="width:100%;min-height:50px">${eH(entry.pros||'')}</textarea></div>
+      <div class="fg" style="margin-top:6px"><label style="font-size:9px">⚠️ Contras</label><textarea onchange="scoutGuardarCampoScouting('${eH(j.id)}','contras',this.value)" style="width:100%;min-height:50px">${eH(entry.contras||'')}</textarea></div>
+    </div>`:'';
   return `<div class="card">
     <div class="card-hdr">
       <div class="card-av-wrap">${av}</div>
@@ -17297,8 +17588,10 @@ function _scoutFilaJugadorListaHTML(j,i,total){
     <div class="card-act">
       <button class="btn b-ghost b-sm" ${i===0?'disabled':''} onclick="scoutSubirPrioridad('${eH(j.id)}')" title="Más prioridad">▲</button>
       <button class="btn b-ghost b-sm" ${i===total-1?'disabled':''} onclick="scoutBajarPrioridad('${eH(j.id)}')" title="Menos prioridad">▼</button>
+      <button class="btn b-ghost b-sm" onclick="scoutToggleFichaScouting('${eH(j.id)}')">📝 ${abierta?'Ocultar':'Datos'}</button>
       <button class="btn b-rojo b-sm" onclick="scoutQuitarJugadorDeLista('${eH(j.id)}')">✕ Quitar</button>
     </div>
+    ${extraH}
   </div>`;
 }
 function _scoutOrdenPosDe(jugadorId){
@@ -17411,6 +17704,476 @@ function renderScoutingCampograma(){
         </div>
       </div>
       ${banquilloH}
+    </div>`;
+}
+
+// ══════════════════════════════════════════════════════════════════
+// DIRECCIÓN DEPORTIVA — panel principal (hub) de Scouting y sus 3
+// módulos nuevos: Presupuesto, Representantes y Mi plantilla. Entrar en
+// Scouting ya NO vuelca directamente el buscador de jugadores: ahora
+// enseña primero este hub visual con tarjetas, y "Buscar jugadores" /
+// "Mis listas" (todo lo de arriba, sin tocar nada de su lógica) pasan a
+// vivir dentro de la tarjeta "Seguimiento de jugadores".
+//
+// IMPORTANTE sobre dónde vive cada dato nuevo:
+//  - Salario estimado / coste de fichaje / pros-contras / representante
+//    vinculado de un jugador EN UNA LISTA: se guardan dentro de esa
+//    misma entrada de la lista (lista.jugadores[i]) y viajan con ella
+//    por _scoutGuardarListaCambios — si el backend ya sincroniza esa
+//    lista, estos campos van con ella (si no, de momento quedan solo en
+//    este navegador, igual que el resto de la lista sin conexión).
+//  - Presupuesto, Representantes (su CRM, mensajes y recordatorios) y
+//    la selección de equipo/temporada de "Mi plantilla": son NUEVOS y
+//    SOLO LOCALES por ahora (localStorage de este navegador, por
+//    cuenta) — no hay todavía hojas del Sheet para ellos. Nada de esto
+//    toca ni arriesga los datos ni la sincronización que ya existían.
+// ══════════════════════════════════════════════════════════════════
+function _ddEmail(){
+  return (window._scoutSession&&window._scoutSession.email||'').trim().toLowerCase();
+}
+
+// ── Presupuesto ──────────────────────────────────────────────────
+function _ddPresupuestoKey(){ return 'scout_dd_presupuesto_v1__'+_ddEmail(); }
+function _ddCargarPresupuesto(){
+  try{
+    const d=JSON.parse(localStorage.getItem(_ddPresupuestoKey())||'null');
+    if(d && typeof d==='object') return {asignado:+d.asignado||0, movimientos:Array.isArray(d.movimientos)?d.movimientos:[]};
+  }catch(e){}
+  return {asignado:0, movimientos:[]};
+}
+function _ddGuardarPresupuesto(datos){
+  try{ localStorage.setItem(_ddPresupuestoKey(), JSON.stringify(datos)); }catch(e){}
+}
+function _ddPresupuestoResumen(datos){
+  const gastado=datos.movimientos.filter(m=>m.tipo==='salida').reduce((s,m)=>s+(+m.importe||0),0);
+  const ingresado=datos.movimientos.filter(m=>m.tipo==='entrada').reduce((s,m)=>s+(+m.importe||0),0);
+  return {gastado,ingresado,disponible:(+datos.asignado||0)-gastado+ingresado};
+}
+function _ddFmtEuros(n){
+  return (Number(n)||0).toLocaleString('es-ES',{style:'currency',currency:'EUR',maximumFractionDigits:0});
+}
+function ddPresupuestoEditarAsignado(valor){
+  const n=parseFloat(valor); if(!Number.isFinite(n)||n<0) return;
+  const datos=_ddCargarPresupuesto();
+  datos.asignado=n;
+  _ddGuardarPresupuesto(datos);
+  renderScoutPresupuesto();
+  renderScoutHub();
+}
+function ddPresupuestoAnadirMovimiento(){
+  const tipo=document.getElementById('dd-pre-tipo')?.value||'salida';
+  const concepto=(document.getElementById('dd-pre-concepto')?.value||'').trim();
+  const importe=parseFloat(document.getElementById('dd-pre-importe')?.value);
+  if(!concepto||!Number.isFinite(importe)||importe<=0){ toast('Pon un concepto y un importe válido',true); return; }
+  const datos=_ddCargarPresupuesto();
+  datos.movimientos.push({id:'m_'+Date.now()+'_'+Math.random().toString(36).slice(2,7), fecha:new Date().toISOString(), tipo, concepto, importe});
+  _ddGuardarPresupuesto(datos);
+  const elC=document.getElementById('dd-pre-concepto'); if(elC) elC.value='';
+  const elI=document.getElementById('dd-pre-importe'); if(elI) elI.value='';
+  renderScoutPresupuesto();
+  renderScoutHub();
+  toast('💰 Movimiento registrado');
+}
+function ddPresupuestoBorrarMovimiento(id){
+  askDel('¿Borrar este movimiento del presupuesto? No se puede deshacer.',()=>{
+    const datos=_ddCargarPresupuesto();
+    datos.movimientos=datos.movimientos.filter(m=>m.id!==id);
+    _ddGuardarPresupuesto(datos);
+    renderScoutPresupuesto();
+    renderScoutHub();
+  });
+}
+function renderScoutPresupuesto(){
+  const cont=document.getElementById('scout-presupuesto-cont'); if(!cont) return;
+  const datos=_ddCargarPresupuesto();
+  const {gastado,disponible}=_ddPresupuestoResumen(datos);
+  const movs=[...datos.movimientos].sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''));
+  cont.innerHTML=`
+    <div class="db-hdr" style="margin-bottom:14px">
+      <div><div class="db-tit" style="font-size:16px">💰 Presupuesto</div><div class="db-sub">Control económico de lo invertido en fichajes</div></div>
+      <div class="db-stats">
+        <div class="stat-box"><div class="stat-n">${_ddFmtEuros(disponible)}</div><div class="stat-l">Disponible</div></div>
+        <div class="stat-box"><div class="stat-n">${_ddFmtEuros(gastado)}</div><div class="stat-l">Gastado</div></div>
+      </div>
+    </div>
+    <div class="db-bar" style="align-items:flex-end">
+      <div class="fg"><label style="font-size:9px">Presupuesto asignado (€)</label>
+        <input type="number" min="0" value="${datos.asignado||0}" onchange="ddPresupuestoEditarAsignado(this.value)" style="width:160px">
+      </div>
+    </div>
+    <div class="db-bar" style="margin-top:10px">
+      <select id="dd-pre-tipo" style="width:150px">
+        <option value="salida">🔴 Salida (gasto)</option>
+        <option value="entrada">🟢 Entrada (venta/ingreso)</option>
+      </select>
+      <input id="dd-pre-concepto" placeholder="Concepto (ej: Fichaje Juan Pérez)" style="flex:1;min-width:180px">
+      <input id="dd-pre-importe" type="number" min="0" placeholder="Importe (€)" style="width:140px">
+      <button class="btn b-verde b-sm" onclick="ddPresupuestoAnadirMovimiento()">➕ Registrar</button>
+    </div>
+    <div class="cards-grid" style="margin-top:14px">
+      ${movs.length?movs.map(m=>`
+        <div class="card">
+          <div class="card-hdr"><div class="card-hdr-info">
+            <div class="card-nm">${m.tipo==='entrada'?'🟢':'🔴'} ${eH(m.concepto)}</div>
+            <div class="card-mt">${m.tipo==='entrada'?'+':'-'}${_ddFmtEuros(m.importe)} · ${new Date(m.fecha).toLocaleDateString('es-ES',{day:'2-digit',month:'short',year:'numeric'})}</div>
+          </div></div>
+          <div class="card-act"><button class="btn b-rojo b-sm" onclick="ddPresupuestoBorrarMovimiento('${eH(m.id)}')">🗑</button></div>
+        </div>`).join(''):'<div class="empty"><div class="empty-ic">💶</div><div style="font-size:14px">Aún no hay movimientos</div></div>'}
+    </div>`;
+}
+
+// ── Representantes ───────────────────────────────────────────────
+let _ddRepDetalleId=null;
+function _ddRepresentantesKey(){ return 'scout_dd_representantes_v1__'+_ddEmail(); }
+function _ddCargarRepresentantes(){
+  try{
+    const arr=JSON.parse(localStorage.getItem(_ddRepresentantesKey())||'[]');
+    if(Array.isArray(arr)) return arr;
+  }catch(e){}
+  return [];
+}
+function _ddGuardarRepresentantes(arr){
+  try{ localStorage.setItem(_ddRepresentantesKey(), JSON.stringify(arr)); }catch(e){}
+}
+function _ddRepresentanteActual(){
+  return _ddCargarRepresentantes().find(r=>r.id===_ddRepDetalleId)||null;
+}
+function ddRepCrear(){
+  const nombre=(document.getElementById('dd-rep-nuevo-nombre')?.value||'').trim();
+  if(!nombre){ toast('Ponle un nombre al representante',true); return; }
+  const arr=_ddCargarRepresentantes();
+  const ahora=new Date().toISOString();
+  arr.push({id:'rep_'+Date.now()+'_'+Math.random().toString(36).slice(2,7), nombre, telefono:'', email:'', agencia:'', notas:'', jugadores:[], mensajes:[], recordatorios:[], creado:ahora, actualizado:ahora});
+  _ddGuardarRepresentantes(arr);
+  const elN=document.getElementById('dd-rep-nuevo-nombre'); if(elN) elN.value='';
+  renderScoutRepresentantes();
+  renderScoutHub();
+  toast('🤝 Representante añadido');
+}
+function ddRepAbrir(id){ _ddRepDetalleId=id; renderScoutRepresentantes(); }
+function ddRepVolverIndice(){ _ddRepDetalleId=null; renderScoutRepresentantes(); }
+function ddRepBorrar(id){
+  askDel('¿Borrar este representante y todo su historial (mensajes, recordatorios)? No se puede deshacer.',()=>{
+    let arr=_ddCargarRepresentantes();
+    arr=arr.filter(r=>r.id!==id);
+    _ddGuardarRepresentantes(arr);
+    if(_ddRepDetalleId===id) _ddRepDetalleId=null;
+    renderScoutRepresentantes();
+    renderScoutHub();
+    toast('🗑 Representante borrado');
+  });
+}
+function _ddRepGuardarCampo(id,campo,valor){
+  const arr=_ddCargarRepresentantes();
+  const r=arr.find(x=>x.id===id); if(!r) return;
+  r[campo]=valor;
+  r.actualizado=new Date().toISOString();
+  _ddGuardarRepresentantes(arr);
+}
+function ddRepGuardarNombre(id,v){ const n=(v||'').trim(); if(!n) return; _ddRepGuardarCampo(id,'nombre',n); renderScoutRepresentantes(); }
+function ddRepGuardarTelefono(id,v){ _ddRepGuardarCampo(id,'telefono',(v||'').trim()); }
+function ddRepGuardarEmail(id,v){ _ddRepGuardarCampo(id,'email',(v||'').trim()); }
+function ddRepGuardarAgencia(id,v){ _ddRepGuardarCampo(id,'agencia',(v||'').trim()); }
+function ddRepGuardarNotas(id,v){ _ddRepGuardarCampo(id,'notas',v||''); }
+function ddRepAnadirJugador(id){
+  const sel=document.getElementById('dd-rep-jugador-sel'); if(!sel||!sel.value) return;
+  const arr=_ddCargarRepresentantes();
+  const r=arr.find(x=>x.id===id); if(!r) return;
+  if(!Array.isArray(r.jugadores)) r.jugadores=[];
+  if(!r.jugadores.includes(sel.value)) r.jugadores.push(sel.value);
+  r.actualizado=new Date().toISOString();
+  _ddGuardarRepresentantes(arr);
+  renderScoutRepresentantes();
+}
+function ddRepQuitarJugador(id,jugadorId){
+  const arr=_ddCargarRepresentantes();
+  const r=arr.find(x=>x.id===id); if(!r) return;
+  r.jugadores=(r.jugadores||[]).filter(jid=>jid!==jugadorId);
+  _ddGuardarRepresentantes(arr);
+  renderScoutRepresentantes();
+}
+function ddRepRegistrarMensaje(id){
+  const ta=document.getElementById('dd-rep-mensaje-nuevo'); if(!ta) return;
+  const texto=(ta.value||'').trim(); if(!texto) return;
+  const arr=_ddCargarRepresentantes();
+  const r=arr.find(x=>x.id===id); if(!r) return;
+  if(!Array.isArray(r.mensajes)) r.mensajes=[];
+  r.mensajes.push({id:'msg_'+Date.now(), fecha:new Date().toISOString(), texto});
+  r.actualizado=new Date().toISOString();
+  _ddGuardarRepresentantes(arr);
+  ta.value='';
+  renderScoutRepresentantes();
+}
+function ddRepAnadirRecordatorio(id){
+  const texto=(document.getElementById('dd-rep-record-texto')?.value||'').trim();
+  const fecha=document.getElementById('dd-rep-record-fecha')?.value||'';
+  if(!texto){ toast('Escribe el recordatorio',true); return; }
+  const arr=_ddCargarRepresentantes();
+  const r=arr.find(x=>x.id===id); if(!r) return;
+  if(!Array.isArray(r.recordatorios)) r.recordatorios=[];
+  r.recordatorios.push({id:'rec_'+Date.now(), texto, fecha, completado:false});
+  r.actualizado=new Date().toISOString();
+  _ddGuardarRepresentantes(arr);
+  const elT=document.getElementById('dd-rep-record-texto'); if(elT) elT.value='';
+  const elF=document.getElementById('dd-rep-record-fecha'); if(elF) elF.value='';
+  renderScoutRepresentantes();
+  renderScoutHub();
+  toast('⏰ Recordatorio añadido');
+}
+function ddRepToggleRecordatorio(id,recId){
+  const arr=_ddCargarRepresentantes();
+  const r=arr.find(x=>x.id===id); if(!r) return;
+  const rec=(r.recordatorios||[]).find(x=>x.id===recId); if(!rec) return;
+  rec.completado=!rec.completado;
+  _ddGuardarRepresentantes(arr);
+  renderScoutRepresentantes();
+  renderScoutHub();
+}
+function ddRepBorrarRecordatorio(id,recId){
+  const arr=_ddCargarRepresentantes();
+  const r=arr.find(x=>x.id===id); if(!r) return;
+  r.recordatorios=(r.recordatorios||[]).filter(x=>x.id!==recId);
+  _ddGuardarRepresentantes(arr);
+  renderScoutRepresentantes();
+  renderScoutHub();
+}
+function _ddJugadoresVisiblesOrdenados(){
+  return jDB.filter(j=>!j._bajaPlantilla && usuarioPuedeVerLiga(ligaDeEquipoPorNombre(j.club)))
+    .slice().sort((a,b)=>((a.nom||'')+' '+(a.ape||'')).localeCompare((b.nom||'')+' '+(b.ape||''),'es'));
+}
+function renderScoutRepresentantes(){
+  const cont=document.getElementById('scout-representantes-cont'); if(!cont) return;
+  const arr=_ddCargarRepresentantes();
+  if(!_ddRepDetalleId){
+    cont.innerHTML=`
+      <div class="db-bar">
+        <input id="dd-rep-nuevo-nombre" placeholder="Nombre del representante/agente" style="flex:1">
+        <button class="btn b-verde b-sm" onclick="ddRepCrear()">➕ Nuevo representante</button>
+      </div>
+      <div class="cards-grid" style="margin-top:14px">
+        ${arr.length?arr.map(r=>{
+          const pendientes=(r.recordatorios||[]).filter(x=>!x.completado).length;
+          return `<div class="card">
+            <div class="card-hdr" onclick="ddRepAbrir('${eH(r.id)}')" style="cursor:pointer">
+              <div class="card-av" style="background:var(--lila)">🤝</div>
+              <div class="card-hdr-info"><div class="card-nm">${eH(r.nombre)}</div><div class="card-mt">${(r.jugadores||[]).length} jugador(es)${pendientes?' · ⏰ '+pendientes+' pendiente'+(pendientes===1?'':'s'):''}</div></div>
+            </div>
+            <div class="card-act">
+              <button class="btn b-azul b-sm" onclick="ddRepAbrir('${eH(r.id)}')">📂 Abrir</button>
+              <button class="btn b-rojo b-sm" onclick="ddRepBorrar('${eH(r.id)}')">🗑</button>
+            </div>
+          </div>`;
+        }).join(''):'<div class="empty"><div class="empty-ic">🤝</div><div style="font-size:14px">Aún no tienes representantes registrados</div></div>'}
+      </div>`;
+    return;
+  }
+  const r=_ddRepresentanteActual();
+  if(!r){ _ddRepDetalleId=null; renderScoutRepresentantes(); return; }
+  const jugVisibles=_ddJugadoresVisiblesOrdenados();
+  const jugadoresVinculados=(r.jugadores||[]).map(jid=>jDB.find(j=>j.id===jid)).filter(Boolean);
+  const mensajes=[...(r.mensajes||[])].sort((a,b)=>(a.fecha||'').localeCompare(b.fecha||''));
+  const recordatorios=[...(r.recordatorios||[])].sort((a,b)=>(a.fecha||'').localeCompare(b.fecha||''));
+  const hoy=new Date().toISOString().slice(0,10);
+  cont.innerHTML=`
+    <button class="btn b-ghost b-sm" style="margin-bottom:10px" onclick="ddRepVolverIndice()">← Volver a representantes</button>
+    <div class="db-bar" style="align-items:flex-end;flex-wrap:wrap">
+      <div class="fg"><label style="font-size:9px">Nombre</label><input value="${eH(r.nombre)}" onchange="ddRepGuardarNombre('${eH(r.id)}',this.value)" style="min-width:160px"></div>
+      <div class="fg"><label style="font-size:9px">Teléfono</label><input value="${eH(r.telefono||'')}" onchange="ddRepGuardarTelefono('${eH(r.id)}',this.value)" style="width:140px"></div>
+      <div class="fg"><label style="font-size:9px">Email</label><input value="${eH(r.email||'')}" onchange="ddRepGuardarEmail('${eH(r.id)}',this.value)" style="width:180px"></div>
+      <div class="fg"><label style="font-size:9px">Agencia</label><input value="${eH(r.agencia||'')}" onchange="ddRepGuardarAgencia('${eH(r.id)}',this.value)" style="width:160px"></div>
+      <button class="btn b-rojo b-sm" onclick="ddRepBorrar('${eH(r.id)}')">🗑 Borrar representante</button>
+    </div>
+
+    <p style="font-size:10px;font-weight:800;color:var(--azul-cl);margin:16px 0 6px">👤 Jugadores que representa</p>
+    <div class="db-bar">
+      <select id="dd-rep-jugador-sel" style="flex:1"><option value="">Elegir jugador...</option>${jugVisibles.map(j=>`<option value="${eH(j.id)}">${eH((j.nom+' '+j.ape).trim())} — ${eH(j.club||'—')}</option>`).join('')}</select>
+      <button class="btn b-verde b-sm" onclick="ddRepAnadirJugador('${eH(r.id)}')">➕ Vincular</button>
+    </div>
+    <div class="cards-grid" style="margin-top:10px">
+      ${jugadoresVinculados.length?jugadoresVinculados.map(j=>`
+        <div class="card"><div class="card-hdr"><div class="card-hdr-info"><div class="card-nm">${eH((j.nom+' '+j.ape).trim())}</div><div class="card-mt">${eH(j.pos||'—')} · ${eH(j.club||'—')}</div></div></div>
+        <div class="card-act"><button class="btn b-rojo b-sm" onclick="ddRepQuitarJugador('${eH(r.id)}','${eH(j.id)}')">✕ Quitar</button></div></div>`).join(''):'<div class="empty"><div class="empty-ic">👤</div><div style="font-size:13px">Sin jugadores vinculados</div></div>'}
+    </div>
+
+    <p style="font-size:10px;font-weight:800;color:var(--azul-cl);margin:16px 0 6px">💬 Registro de conversación (sustituye a WhatsApp)</p>
+    <div class="db-bar">
+      <textarea id="dd-rep-mensaje-nuevo" placeholder="Escribe lo que has hablado/enviado..." style="flex:1;min-height:50px"></textarea>
+      <button class="btn b-azul b-sm" onclick="ddRepRegistrarMensaje('${eH(r.id)}')">📝 Registrar</button>
+    </div>
+    <div style="max-height:220px;overflow-y:auto;margin-top:8px">
+      ${mensajes.length?mensajes.map(m=>`<div class="dd-rep-msg"><div class="dd-rep-msg-fecha">${new Date(m.fecha).toLocaleString('es-ES',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}</div><div>${eH(m.texto)}</div></div>`).join(''):'<p style="font-size:11px;color:var(--gris)">Aún no hay nada registrado.</p>'}
+    </div>
+
+    <p style="font-size:10px;font-weight:800;color:var(--azul-cl);margin:16px 0 6px">⏰ Recordatorios / pendientes</p>
+    <div class="db-bar">
+      <input id="dd-rep-record-texto" placeholder="Ej: Llamar para la oferta" style="flex:1">
+      <input id="dd-rep-record-fecha" type="date" style="width:150px">
+      <button class="btn b-verde b-sm" onclick="ddRepAnadirRecordatorio('${eH(r.id)}')">➕ Añadir</button>
+    </div>
+    <div class="cards-grid" style="margin-top:10px">
+      ${recordatorios.length?recordatorios.map(rec=>{
+        const vencido=!rec.completado && rec.fecha && rec.fecha<hoy;
+        return `<div class="card" style="${rec.completado?'opacity:.55':''}">
+          <div class="card-hdr"><div class="card-hdr-info">
+            <div class="card-nm">${rec.completado?'✅':(vencido?'🔴':'⏰')} ${eH(rec.texto)}</div>
+            <div class="card-mt">${rec.fecha?new Date(rec.fecha+'T00:00').toLocaleDateString('es-ES',{day:'2-digit',month:'short',year:'numeric'}):'Sin fecha'}${vencido?' · vencido':''}</div>
+          </div></div>
+          <div class="card-act">
+            <button class="btn b-ghost b-sm" onclick="ddRepToggleRecordatorio('${eH(r.id)}','${eH(rec.id)}')">${rec.completado?'↩️ Reabrir':'✅ Completar'}</button>
+            <button class="btn b-rojo b-sm" onclick="ddRepBorrarRecordatorio('${eH(r.id)}','${eH(rec.id)}')">🗑</button>
+          </div>
+        </div>`;
+      }).join(''):'<div class="empty"><div class="empty-ic">⏰</div><div style="font-size:13px">Sin recordatorios</div></div>'}
+    </div>
+
+    <p style="font-size:10px;font-weight:800;color:var(--azul-cl);margin:16px 0 6px">📝 Notas generales</p>
+    <textarea onchange="ddRepGuardarNotas('${eH(r.id)}',this.value)" placeholder="Notas libres sobre este representante..." style="width:100%;min-height:70px">${eH(r.notas||'')}</textarea>
+  `;
+}
+
+// ── Mi plantilla (plantilla propia, Sub-23 destacados) ───────────
+let _ddPlantillaEqNom=null;
+let _ddPlantillaTemp=null;
+function _ddEquiposPropios(){
+  return eDB.filter(eq=>eq.tipo==='propio');
+}
+function ddPlantillaCambiarEquipo(nom){
+  _ddPlantillaEqNom=nom||null;
+  const temps=_ddEquiposPropios().filter(eq=>eq.nom===nom).map(eq=>eq.temp).filter(Boolean);
+  temps.sort((a,b)=>b.localeCompare(a));
+  _ddPlantillaTemp=temps[0]||null;
+  renderScoutPlantilla();
+}
+function ddPlantillaCambiarTemp(temp){
+  _ddPlantillaTemp=temp||null;
+  renderScoutPlantilla();
+}
+function renderScoutPlantilla(){
+  const cont=document.getElementById('scout-plantilla-cont'); if(!cont) return;
+  const propios=_ddEquiposPropios();
+  if(!propios.length){
+    cont.innerHTML=`<div class="empty"><div class="empty-ic">🏟️</div><div style="font-size:14px">Ningún equipo está marcado como "Propio (mi equipo)"</div><div style="font-size:11px;opacity:.7;margin-top:4px">Ve a Equipos, edita el tuyo y ponle el tipo "🔵 Propio (mi equipo)"</div></div>`;
+    return;
+  }
+  const nombres=[...new Set(propios.map(eq=>eq.nom))];
+  if(!_ddPlantillaEqNom || !nombres.includes(_ddPlantillaEqNom)) _ddPlantillaEqNom=nombres[0];
+  const tempsDelEquipo=propios.filter(eq=>eq.nom===_ddPlantillaEqNom).map(eq=>eq.temp).filter(Boolean);
+  tempsDelEquipo.sort((a,b)=>b.localeCompare(a));
+  if(!_ddPlantillaTemp || !tempsDelEquipo.includes(_ddPlantillaTemp)) _ddPlantillaTemp=tempsDelEquipo[0];
+  const eq=propios.find(e=>e.nom===_ddPlantillaEqNom && e.temp===_ddPlantillaTemp);
+  const selectorH=`
+    <div class="db-bar">
+      ${nombres.length>1?`<select onchange="ddPlantillaCambiarEquipo(this.value)" style="width:220px">${nombres.map(n=>`<option value="${eH(n)}" ${n===_ddPlantillaEqNom?'selected':''}>${eH(n)}</option>`).join('')}</select>`:''}
+      ${tempsDelEquipo.length>1?`<select onchange="ddPlantillaCambiarTemp(this.value)" style="width:140px">${tempsDelEquipo.map(t=>`<option value="${eH(t)}" ${t===_ddPlantillaTemp?'selected':''}>${eH(t)}</option>`).join('')}</select>`:''}
+    </div>`;
+  if(!eq){ cont.innerHTML=selectorH+'<div class="empty"><div class="empty-ic">🏟️</div><div style="font-size:14px">Sin datos para esa temporada</div></div>'; return; }
+  const jugadores=jDB.filter(j=>!j._bajaPlantilla && (j.club||'').trim().toLowerCase()===(eq.nom||'').trim().toLowerCase() && (j.temp||'').trim()===(eq.temp||'').trim());
+  if(!jugadores.length){ cont.innerHTML=selectorH+'<div class="empty"><div class="empty-ic">🏟️</div><div style="font-size:14px">Esta plantilla aún no tiene jugadores cargados</div></div>'; return; }
+  const esSub23=j=>{ const e=_scoutEdadDeJugador(j); return e!==null && e<=23; };
+  const sub23=jugadores.filter(esSub23);
+  const {colocados,suplentesSinHueco}=_campogramaAsignarJugadores(jugadores, eq.sist||'4-3-3');
+  const horiz=_campogramaEsHoriz();
+  const marcarSub23=(html,jugs)=>jugs.some(esSub23)?html.replace(/class="(campo-chip-pos|campo-chip-grupo|campo-banq-chip)"/, 'class="$1 dd-sub23"'):html;
+  const chipsH=colocados.map(c=>{
+    const html=c.jugadores.length===1
+      ?_campogramaChipPosHTML(null,c.jugadores[0],c.slot,false,horiz,{},'')
+      :_campogramaChipGrupoHTML(null,c.jugadores,c.slot,false,horiz,{},'');
+    return marcarSub23(html,c.jugadores);
+  }).join('');
+  const banquilloH=suplentesSinHueco.length?`
+    <div class="campo-banquillo">
+      <div class="campo-banquillo-tit">🪑 Sin hueco en el sistema (${suplentesSinHueco.length})</div>
+      <div class="campo-banquillo-jugs">${suplentesSinHueco.map(j=>marcarSub23(_campogramaBanquilloChipHTML(j),[j])).join('')}</div>
+    </div>`:'';
+  cont.innerHTML=`
+    ${selectorH}
+    <div class="db-stats" style="margin:10px 0">
+      <div class="stat-box"><div class="stat-n">${jugadores.length}</div><div class="stat-l">Jugadores</div></div>
+      <div class="stat-box"><div class="stat-n">${sub23.length}</div><div class="stat-l">Sub-23</div></div>
+    </div>
+    <p style="font-size:11px;color:var(--naranja-cl);margin-bottom:8px">🟠 Borde naranja = jugador Sub-23 (23 años o menos)</p>
+    <div class="campo-wrap${horiz?' horiz':''}">
+      <div class="campo-hdr" style="background:linear-gradient(120deg,#1c2f4a,#233b5c)">
+        <div class="campo-hdr-badge">🏟️</div>
+        <div class="campo-hdr-txt">
+          <div class="campo-hdr-nom">${eH(eq.nom||'Mi equipo')}</div>
+          <div class="campo-hdr-sub">PLANTILLA PROPIA · ${jugadores.length} JUGADOR${jugadores.length===1?'':'ES'} · 1-${eH(eq.sist||'4-3-3')} · ${eH(eq.temp||'')}</div>
+        </div>
+      </div>
+      <div class="campo-pitch-scroll">
+        <div class="campo-pitch-abs${horiz?' horiz':''}" style="background:repeating-linear-gradient(${horiz?90:180}deg,#2c6e3f 0,#2c6e3f 48px,#2a6a3c 48px,#2a6a3c 96px)">
+          ${chipsH}
+        </div>
+      </div>
+      ${banquilloH}
+    </div>`;
+}
+
+// ── Hub (panel principal de Scouting) ────────────────────────────
+function _ddRecordatoriosPendientesGlobal(){
+  const reps=_ddCargarRepresentantes();
+  const out=[];
+  reps.forEach(r=>(r.recordatorios||[]).forEach(rec=>{
+    if(!rec.completado) out.push({...rec, repId:r.id, repNombre:r.nombre});
+  }));
+  out.sort((a,b)=>(a.fecha||'9999').localeCompare(b.fecha||'9999'));
+  return out;
+}
+function renderScoutHub(){
+  const grid=document.getElementById('scout-hub-grid'); if(!grid) return;
+  const jDBVisible=jDB.filter(j=>!j._bajaPlantilla && usuarioPuedeVerLiga(ligaDeEquipoPorNombre(j.club)));
+  const nListas=_scoutListasVisibles().length;
+  const presupuesto=_ddCargarPresupuesto();
+  const {disponible}=_ddPresupuestoResumen(presupuesto);
+  const reps=_ddCargarRepresentantes();
+  const pendientes=_ddRecordatoriosPendientesGlobal();
+  const propios=_ddEquiposPropios();
+  let plantillaStat='Sin equipo propio marcado';
+  if(propios.length){
+    const nombres=[...new Set(propios.map(eq=>eq.nom))];
+    const nom=nombres[0];
+    const temps=propios.filter(eq=>eq.nom===nom).map(eq=>eq.temp).filter(Boolean).sort((a,b)=>b.localeCompare(a));
+    const temp=temps[0];
+    const jugadores=jDB.filter(j=>!j._bajaPlantilla && (j.club||'').trim().toLowerCase()===(nom||'').trim().toLowerCase() && (j.temp||'').trim()===(temp||'').trim());
+    const sub23=jugadores.filter(j=>{const e=_scoutEdadDeJugador(j); return e!==null&&e<=23;}).length;
+    plantillaStat=jugadores.length+' jug. · '+sub23+' sub-23';
+  }
+  grid.innerHTML=`
+    <div class="card" onclick="scoutCambiarSubvista('buscador')" style="cursor:pointer">
+      <div class="card-hdr"><div class="card-av" style="background:var(--azul-dk)">🔍</div>
+        <div class="card-hdr-info"><div class="card-nm">Seguimiento de jugadores</div><div class="card-mt">${jDBVisible.length} jugadores · ${nListas} lista${nListas===1?'':'s'}</div></div></div>
+      <div class="card-act"><button class="btn b-azul b-sm">Entrar →</button></div>
+    </div>
+    <div class="card" onclick="scoutCambiarSubvista('presupuesto')" style="cursor:pointer">
+      <div class="card-hdr"><div class="card-av" style="background:var(--verde-dk)">💰</div>
+        <div class="card-hdr-info"><div class="card-nm">Presupuesto</div><div class="card-mt">Disponible: ${_ddFmtEuros(disponible)}</div></div></div>
+      <div class="card-act"><button class="btn b-verde b-sm">Entrar →</button></div>
+    </div>
+    <div class="card" onclick="scoutCambiarSubvista('representantes')" style="cursor:pointer">
+      <div class="card-hdr"><div class="card-av" style="background:var(--lila)">🤝</div>
+        <div class="card-hdr-info"><div class="card-nm">Representantes</div><div class="card-mt">${reps.length} representante${reps.length===1?'':'s'}${pendientes.length?' · ⏰ '+pendientes.length+' pendiente'+(pendientes.length===1?'':'s'):''}</div></div></div>
+      <div class="card-act"><button class="btn b-lila b-sm">Entrar →</button></div>
+    </div>
+    <div class="card" onclick="scoutCambiarSubvista('plantilla')" style="cursor:pointer">
+      <div class="card-hdr"><div class="card-av" style="background:var(--naranja)">🏟️</div>
+        <div class="card-hdr-info"><div class="card-nm">Mi plantilla</div><div class="card-mt">${plantillaStat}</div></div></div>
+      <div class="card-act"><button class="btn b-naranja b-sm">Entrar →</button></div>
+    </div>`;
+  const pend=document.getElementById('scout-hub-pendientes'); if(!pend) return;
+  if(!pendientes.length){ pend.innerHTML=''; return; }
+  const hoy=new Date().toISOString().slice(0,10);
+  pend.innerHTML=`
+    <p style="font-size:10px;font-weight:800;color:var(--azul-cl);margin:18px 0 6px">⏰ Pendientes con representantes</p>
+    <div class="cards-grid">
+      ${pendientes.slice(0,8).map(rec=>{
+        const vencido=rec.fecha && rec.fecha<hoy;
+        return `<div class="card" onclick="scoutCambiarSubvista('representantes');ddRepAbrir('${eH(rec.repId)}')" style="cursor:pointer">
+          <div class="card-hdr"><div class="card-hdr-info">
+            <div class="card-nm">${vencido?'🔴':'⏰'} ${eH(rec.texto)}</div>
+            <div class="card-mt">${eH(rec.repNombre)}${rec.fecha?' · '+new Date(rec.fecha+'T00:00').toLocaleDateString('es-ES',{day:'2-digit',month:'short'}):''}${vencido?' · vencido':''}</div>
+          </div></div>
+        </div>`;
+      }).join('')}
     </div>`;
 }
 
@@ -23971,6 +24734,8 @@ function _vozInicializar(){
   if(btn) btn.style.display=disponible?'':'none';
   const btnDespierta=document.getElementById('btn-voz-despierta');
   if(btnDespierta) btnDespierta.style.display=disponible?'':'none';
+  const btnAyuda=document.getElementById('btn-voz-ayuda');
+  if(btnAyuda) btnAyuda.style.display=disponible?'':'none';
   if(!disponible) return;
   let guardado=false;
   try{ guardado=localStorage.getItem(VOZ_DESPIERTA_KEY)==='1'; }catch(e){}
