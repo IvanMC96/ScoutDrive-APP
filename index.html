@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title id="page-title">Scoutdrive</title>
-<meta name="app-version" content="2026-12-25-1">
+<meta name="app-version" content="2026-12-25-2">
 
 <!-- ── AUTO-ACTUALIZACIÓN — comprueba si hay una versión más reciente
      publicada (al abrir la app y cada vez que se vuelve a ella tras
@@ -1457,6 +1457,8 @@ body.solo-lectura .ed-panel-form {
   border-radius:8px;white-space:nowrap;}
 .ved-corte-zona{font-size:9.5px;font-weight:700;background:#39d3f0;color:#06252c;padding:2px 8px;
   border-radius:8px;white-space:nowrap;}
+.ved-corte-auto{font-size:9.5px;font-weight:700;background:#f0c419;color:#3a2d00;padding:2px 8px;
+  border-radius:8px;white-space:nowrap;}
 .ved-zonas-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-width:360px;}
 .ved-zona-btn{background:var(--bg3);border:1px solid var(--border);color:var(--blanco);
   border-radius:6px;padding:10px 6px;font-size:10.5px;cursor:pointer;text-align:center;line-height:1.3;}
@@ -2401,6 +2403,7 @@ body.solo-lectura .ed-panel-form {
         <p style="font-size:10.5px;color:var(--gris);margin-top:2px" id="ved-ed-sub"></p>
       </div>
       <button class="btn b-ghost b-sm" id="ved-btn-toggle-cortes" onclick="_vedToggleColumnaCortes()" title="Plegar/mostrar la columna de cortes para que el vídeo se vea más grande">👈 Plegar cortes</button>
+      <button class="btn b-naranja b-sm" id="ved-btn-goles-auto" style="display:none" onclick="_vedAbrirModalGolesAuto()" title="Generar automáticamente un corte por cada gol, usando el minuto que ya registraste al cargar este partido">⚽ Generar cortes de goles</button>
       <button class="btn b-rojo b-sm" onclick="borrarProyectoVideoActual()">🗑 Eliminar proyecto</button>
     </div>
 
@@ -2668,6 +2671,10 @@ body.solo-lectura .ed-panel-form {
             <option>Saque de puerta</option>
             <option>Penalti</option>
           </optgroup>
+          <optgroup label="⚽ Goles">
+            <option>Gol a favor</option>
+            <option>Gol en contra</option>
+          </optgroup>
           <optgroup label="⚪ Otros">
             <option>Otra</option>
           </optgroup>
@@ -2758,6 +2765,10 @@ body.solo-lectura .ed-panel-form {
             <option>Saque de puerta</option>
             <option>Penalti</option>
           </optgroup>
+          <optgroup label="⚽ Goles">
+            <option>Gol a favor</option>
+            <option>Gol en contra</option>
+          </optgroup>
           <optgroup label="⚪ Otros">
             <option>Otra</option>
           </optgroup>
@@ -2803,6 +2814,49 @@ body.solo-lectura .ed-panel-form {
     <div class="add-partido-footer">
       <button class="btn-cancel-partido" onclick="cerrarEditarCorte()">Cancelar</button>
       <button class="btn-guardar-partido" onclick="_vedGuardarEdicionCorte()">💾 Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── MODAL: generar automáticamente los cortes de los goles, a partir
+     del minuto ya registrado en la ficha del partido — sin IA, sin
+     vídeo analizado, solo aritmética sobre un dato que ya existe. ── -->
+<div class="add-partido-modal" id="ved-modal-goles-auto" onclick="if(event.target===this)cerrarModalGolesAuto()">
+  <div class="add-partido-box">
+    <div class="add-partido-hdr">
+      <span>⚽ Generar cortes de goles automáticamente</span>
+      <button style="background:none;border:none;color:var(--gris);cursor:pointer;font-size:18px" onclick="cerrarModalGolesAuto()">✕</button>
+    </div>
+    <div class="add-partido-body">
+      <p style="font-size:10.5px;color:var(--gris);margin:0 0 10px">Esto crea un corte por cada gol usando el minuto que ya registraste en la ficha del partido — no analiza el vídeo. Para que el segundo exacto del corte sea correcto, dime en qué segundo de ESTE vídeo concreto ocurre cada cosa:</p>
+      <div class="apf">
+        <label>¿En qué segundo del vídeo empieza el partido (saque inicial, 1ª parte)?</label>
+        <input type="number" id="vga-inicio1" min="0" step="1" value="0">
+      </div>
+      <div class="apf">
+        <label>¿En qué segundo del vídeo empieza la 2ª parte? (déjalo en blanco si el vídeo es continuo, sin cortar el descanso)</label>
+        <input type="number" id="vga-inicio2" min="0" step="1" placeholder="Opcional">
+      </div>
+      <div class="apf">
+        <label>¿Cuál de los dos equipos es el tuyo en este partido?</label>
+        <select id="vga-lado">
+          <option value="">(no distinguir — todos como "Gol a favor")</option>
+        </select>
+      </div>
+      <div class="apf">
+        <label>Segundos antes / después del minuto a incluir en cada corte</label>
+        <div style="display:flex;gap:8px;align-items:center">
+          <input type="number" id="vga-pre" min="0" step="1" value="10" style="width:80px">
+          <span style="color:var(--gris);font-size:11px">antes ·</span>
+          <input type="number" id="vga-post" min="0" step="1" value="6" style="width:80px">
+          <span style="color:var(--gris);font-size:11px">después</span>
+        </div>
+      </div>
+      <div id="vga-preview" style="font-size:10.5px;color:var(--gris);margin-top:6px"></div>
+    </div>
+    <div class="add-partido-footer">
+      <button class="btn-cancel-partido" onclick="cerrarModalGolesAuto()">Cancelar</button>
+      <button class="btn-guardar-partido" onclick="_vedGenerarGolesAuto()">⚽ Generar cortes</button>
     </div>
   </div>
 </div>
@@ -18792,7 +18846,138 @@ async function abrirEditorVideo(id){
   _vedAplicarColumnaCortesPlegada();
   _vedAplicarEtiquetadoRapidoUI();
   _vedAplicarZonasUI();
+  _vedActualizarBotonGolesAuto();
   renderCortesList();
+}
+
+// ── GOLES AUTOMÁTICOS — generar un corte por cada gol a partir del
+// minuto que ya está registrado en la ficha del partido (apGoles/p.goles),
+// sin tocar el vídeo ni usar ninguna IA. Solo aritmética: segundo del
+// vídeo = ancla de la parte correspondiente + minuto*60, con un margen
+// antes/después configurable. Los cortes que salen de aquí se marcan con
+// corte.origenAuto='gol-minuto' para poder distinguirlos en la lista
+// (badge ⚙️ Auto) — son fiables porque el dato de origen (el minuto) lo
+// ha tecleado el propio usuario, no algo detectado por un modelo; aun así
+// dependen de que el usuario calibre bien el segundo de inicio del
+// partido en ESTE vídeo concreto, así que el corte sigue siendo editable
+// a mano como cualquier otro.
+function _vedPartidoDeProyecto(proyecto){
+  if(!proyecto || !proyecto.partidoId) return null;
+  return pDB.find(p=>p.id===proyecto.partidoId) || null;
+}
+function _vedGolesConMinuto(partido){
+  return (partido && Array.isArray(partido.goles) ? partido.goles : []).filter(g=>g && g.minuto!=null && !isNaN(+g.minuto));
+}
+function _vedActualizarBotonGolesAuto(){
+  const proyecto=_vedProyectoActual();
+  const btn=document.getElementById('ved-btn-goles-auto');
+  if(!btn) return;
+  const partido=_vedPartidoDeProyecto(proyecto);
+  const goles=_vedGolesConMinuto(partido);
+  btn.style.display=goles.length?'':'none';
+}
+function _vedAbrirModalGolesAuto(){
+  const proyecto=_vedProyectoActual(); if(!proyecto) return;
+  const partido=_vedPartidoDeProyecto(proyecto);
+  const goles=_vedGolesConMinuto(partido);
+  if(!goles.length){ toast('Este partido no tiene goles con minuto registrado',true); return; }
+  const calib=proyecto.calibGoles||{};
+  document.getElementById('vga-inicio1').value=calib.inicio1!=null?calib.inicio1:0;
+  document.getElementById('vga-inicio2').value=calib.inicio2!=null?calib.inicio2:'';
+  document.getElementById('vga-pre').value=calib.pre!=null?calib.pre:10;
+  document.getElementById('vga-post').value=calib.post!=null?calib.post:6;
+  const nomLocal=partido.local||'Local', nomVisit=partido.visitante||'Visitante';
+  const sel=document.getElementById('vga-lado');
+  sel.innerHTML=`<option value="">(no distinguir — todos como "Gol a favor")</option>
+    <option value="local"${calib.lado==='local'?' selected':''}>${eH(nomLocal)}</option>
+    <option value="visitante"${calib.lado==='visitante'?' selected':''}>${eH(nomVisit)}</option>`;
+  _vedPreviewGolesAuto();
+  ['vga-inicio1','vga-inicio2','vga-pre','vga-post','vga-lado'].forEach(id=>{
+    document.getElementById(id).oninput=_vedPreviewGolesAuto;
+    document.getElementById(id).onchange=_vedPreviewGolesAuto;
+  });
+  document.getElementById('ved-modal-goles-auto').classList.add('open');
+}
+function cerrarModalGolesAuto(){
+  document.getElementById('ved-modal-goles-auto').classList.remove('open');
+}
+// Convierte un minuto de partido en segundo del vídeo, según las dos
+// anclas que haya dado el usuario — si no hay ancla de 2ª parte, se
+// asume que el vídeo es continuo (sin cortar el descanso) y la 2ª parte
+// empieza, sin más, 45 minutos después de la 1ª.
+function _vedMinutoASegundoVideo(minuto,inicio1,inicio2){
+  const ancla2=(inicio2!=null && !isNaN(inicio2)) ? inicio2 : (inicio1+45*60);
+  return minuto<=45 ? (inicio1+minuto*60) : (ancla2+(minuto-45)*60);
+}
+function _vedCalcularGolesAuto(){
+  const proyecto=_vedProyectoActual();
+  const partido=_vedPartidoDeProyecto(proyecto);
+  const goles=_vedGolesConMinuto(partido);
+  const inicio1=parseFloat(document.getElementById('vga-inicio1').value)||0;
+  const inicio2v=document.getElementById('vga-inicio2').value;
+  const inicio2=inicio2v!==''?parseFloat(inicio2v):null;
+  const pre=Math.max(0,parseFloat(document.getElementById('vga-pre').value)||0);
+  const post=Math.max(0,parseFloat(document.getElementById('vga-post').value)||0);
+  const lado=document.getElementById('vga-lado').value||'';
+  const dur=proyecto&&proyecto.duracion||Infinity;
+  return goles.map(g=>{
+    const centro=_vedMinutoASegundoVideo(+g.minuto,inicio1,inicio2);
+    const inicio=Math.max(0,centro-pre);
+    const fin=Math.min(dur||Infinity,centro+post);
+    const esDelLadoPropio=lado?(g.equipo===lado):true;
+    const categoria=esDelLadoPropio?'Gol a favor':'Gol en contra';
+    const etiqueta='Min '+g.minuto+(g.jugador?(' — '+g.jugador):'')+(g.propia?' (en propia)':'');
+    return {gol:g,minuto:+g.minuto,inicio,fin,categoria,etiqueta};
+  }).filter(x=>x.fin>x.inicio);
+}
+function _vedPreviewGolesAuto(){
+  const cont=document.getElementById('vga-preview'); if(!cont) return;
+  const calculados=_vedCalcularGolesAuto();
+  if(!calculados.length){ cont.innerHTML='Ningún gol para generar.'; return; }
+  cont.innerHTML='Se van a crear '+calculados.length+' corte(s):<br>'+calculados.map(x=>
+    '• '+eH(x.etiqueta)+' → '+_vedFormatoTiempo(x.inicio)+'–'+_vedFormatoTiempo(x.fin)+' <span style="color:'+(x.categoria==='Gol a favor'?'#3fb950':'#f85149')+'">('+x.categoria+')</span>'
+  ).join('<br>');
+}
+function _vedGenerarGolesAuto(){
+  const proyecto=_vedProyectoActual(); if(!proyecto) return;
+  const inicio1=parseFloat(document.getElementById('vga-inicio1').value)||0;
+  const inicio2v=document.getElementById('vga-inicio2').value;
+  const inicio2=inicio2v!==''?parseFloat(inicio2v):null;
+  const pre=Math.max(0,parseFloat(document.getElementById('vga-pre').value)||0);
+  const post=Math.max(0,parseFloat(document.getElementById('vga-post').value)||0);
+  const lado=document.getElementById('vga-lado').value||'';
+  proyecto.calibGoles={inicio1,inicio2,pre,post,lado};
+  const calculados=_vedCalcularGolesAuto();
+  if(!calculados.length){ toast('No hay ningún gol que generar con estos datos',true); return; }
+  if(!proyecto.cortes) proyecto.cortes=[];
+  // Si ya se habían generado antes los cortes de este partido (por
+  // ejemplo, para recalibrar el segundo de inicio), "Generar" se puede
+  // volver a pulsar sin miedo: se quitan los automáticos que el usuario
+  // NO haya tocado (para no ir acumulando duplicados si cambia la
+  // calibración), pero un corte que sí haya editado a mano
+  // (origenAutoTocado, marcado en _vedGuardarEdicionCorte) se respeta tal
+  // cual Y no se vuelve a generar uno nuevo para ese mismo gol — se
+  // identifica por el minuto (origenAutoMinuto), no por el texto de la
+  // etiqueta, que el usuario puede haber cambiado.
+  const minutosYaTocados=new Set(
+    proyecto.cortes.filter(c=>c.origenAuto==='gol-minuto'&&c.origenAutoTocado&&c.origenAutoMinuto!=null).map(c=>c.origenAutoMinuto)
+  );
+  proyecto.cortes=proyecto.cortes.filter(c=>!(c.origenAuto==='gol-minuto' && !c.origenAutoTocado));
+  let creados=0;
+  calculados.forEach(x=>{
+    if(minutosYaTocados.has(x.minuto)) return; // ya hay una versión de este gol editada a mano — no se duplica
+    proyecto.cortes.push({
+      id:_vedId('corte'), inicio:x.inicio, fin:x.fin, categoria:x.categoria,
+      etiqueta:x.etiqueta, resultado:'', dibujos:[], zona:'',
+      origenAuto:'gol-minuto', origenAutoMinuto:x.minuto
+    });
+    creados++;
+  });
+  saveVDB();
+  cerrarModalGolesAuto();
+  renderCortesList();
+  if(creados>0) toast('✅ '+creados+' corte(s) de gol generado(s)'+(minutosYaTocados.size?' (se han respetado '+minutosYaTocados.size+' que ya tenías editados a mano)':''));
+  else toast('Ya tenías todos los goles generados y editados a mano — no se ha creado ninguno nuevo');
 }
 
 // ── Plegar/mostrar la columna de cortes (para que el vídeo se vea más
@@ -19519,6 +19704,11 @@ function _vedGuardarEdicionCorte(){
   corte.zona=document.getElementById('ved-ec-zona').value||'';
   corte.etiqueta=(document.getElementById('ved-ec-etiqueta').value||'').trim();
   corte.resultado=document.getElementById('ved-ec-resultado').value||'';
+  // Si este corte se había generado solo (goles automáticos, o en el
+  // futuro otras propuestas automáticas) y el usuario lo edita a mano,
+  // se marca como "tocado" para que un "Generar" posterior no lo borre
+  // ni lo duplique — a partir de ahora es un corte normal suyo.
+  if(corte.origenAuto) corte.origenAutoTocado=true;
   saveVDB();
   renderCortesList();
   cerrarEditarCorte();
@@ -19670,6 +19860,7 @@ function renderCortesList(){
         <span class="ved-corte-rango">${_vedFormatoTiempo(c.inicio)}–${_vedFormatoTiempo(c.fin)}</span>
         ${c.categoria?`<span class="ved-corte-cat">${eH(c.categoria)}</span>`:''}
         ${c.zona?`<span class="ved-corte-zona" title="Zona del campo">🗺 ${eH(_vedEtiquetaZona(c.zona))}</span>`:''}
+        ${c.origenAuto==='gol-minuto'?`<span class="ved-corte-auto" title="Generado automáticamente a partir del minuto del gol ya registrado en la ficha del partido — revisa que el segundo cuadre con el vídeo">⚙️ Auto</span>`:''}
         ${_vedBadgeResultado(c.resultado)}
         <span class="ved-corte-etq">${eH(c.etiqueta||'')}</span>
         <div class="ved-corte-acciones">
