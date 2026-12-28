@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title id="page-title">Scoutdrive</title>
-<meta name="app-version" content="2026-12-27-3">
+<meta name="app-version" content="2026-12-28-1">
 
 <!-- ── AUTO-ACTUALIZACIÓN — comprueba si hay una versión más reciente
      publicada (al abrir la app y cada vez que se vuelve a ella tras
@@ -2446,6 +2446,7 @@ body.solo-lectura .ed-panel-form {
       </div>
       <button class="btn b-ghost b-sm" id="ved-btn-toggle-cortes" onclick="_vedToggleColumnaCortes()" title="Plegar/mostrar la columna de cortes para que el vídeo se vea más grande">👈 Plegar cortes</button>
       <button class="btn b-naranja b-sm" id="ved-btn-goles-auto" style="display:none" onclick="_vedAbrirModalGolesAuto()" title="Generar automáticamente un corte por cada gol, usando el minuto que ya registraste al cargar este partido">⚽ Generar cortes de goles</button>
+      <button class="btn b-ghost b-sm" onclick="_vedExportarEventosExcel()" title="Exporta la lista de cortes de este proyecto (categoría, zona, etiqueta, resultado, tiempos) como tabla Excel — sin vídeo, solo los datos">📊 Exportar eventos (Excel)</button>
       <button class="btn b-rojo b-sm" onclick="borrarProyectoVideoActual()">🗑 Eliminar proyecto</button>
     </div>
 
@@ -20718,12 +20719,46 @@ function _vedPistasCorteEnfocado(){
   const corte=proyecto&&_vedCorteEnfocadoId?(proyecto.cortes||[]).find(c=>c.id===_vedCorteEnfocadoId):null;
   return (corte&&corte.tracking&&corte.tracking.pistas)||[];
 }
+// Tangente estimada en cajas[i] (eje 'x' o 'y'), por diferencias centrales
+// con sus dos vecinos reales en el tiempo — NO asume que las muestras
+// estén igual de espaciadas (no lo están siempre: la detección automática
+// muestrea cada _VED_DETECCION_INTERVALO segundos, pero el seguimiento
+// manual graba más fino, y además puede haber huecos si una pista falló
+// alguna muestra). Con un solo vecino disponible (el primer o último
+// punto de la pista), cae en la diferencia simple hacia ese vecino.
+function _vedTangentePista(cajas,i,eje){
+  const p=cajas[i], prev=cajas[i-1], next=cajas[i+1];
+  if(prev&&next){ const dt=next.t-prev.t; return dt>0?(next[eje]-prev[eje])/dt:0; }
+  if(next){ const dt=next.t-p.t; return dt>0?(next[eje]-p[eje])/dt:0; }
+  if(prev){ const dt=p.t-prev.t; return dt>0?(p[eje]-prev[eje])/dt:0; }
+  return 0;
+}
+// Spline cúbica de Hermite entre dos puntos p0→p1 con sus tangentes
+// m0/m1, parametrizada por s∈[0,1] sobre un tramo de duración dt — con
+// m0=m1=la pendiente recta (p1-p0)/dt se reduce exactamente a la
+// interpolación lineal de siempre; con las tangentes "reales" de
+// _vedTangentePista, da una curva suave en vez de un zigzag en cada
+// cambio de dirección, sin dejar de pasar exactamente por cada muestra.
+function _vedHermite(p0,p1,m0,m1,dt,s){
+  const s2=s*s, s3=s2*s;
+  return (2*s3-3*s2+1)*p0+(s3-2*s2+s)*dt*m0+(-2*s3+3*s2)*p1+(s3-s2)*dt*m1;
+}
+// Atenúa las tangentes estimadas antes de usarlas en el Hermite — una
+// spline de Catmull-Rom "a secas" (tensión 1) puede pasarse de curva
+// (overshoot) con datos propensos a algo de ruido como los de un
+// detector automático; 0.8 suaviza ese riesgo sin notarse como más lenta
+// a seguir que antes.
+const _VED_SPLINE_TENSION=0.8;
 // Posición interpolada (centro normalizado 0..1) de una pista en el
-// segundo tRel (relativo al inicio del corte) — interpolación lineal entre
-// las dos cajas muestreadas más cercanas; se "congela" en el primer/último
-// valor conocido fuera de ese rango (el jugador no se detectó aún / ya no
-// se detecta a partir de ahí, mejor quedarse quieto que desaparecer o
-// saltar). Devuelve null si la pista no existe o no tiene cajas.
+// segundo tRel (relativo al inicio del corte) — spline suave (Hermite con
+// tangentes estimadas, ver arriba) entre las dos cajas muestreadas más
+// cercanas, en vez de una recta: sigue pasando exactamente por cada
+// muestra real, pero el tramo entre dos muestras sigue una curva fiel a
+// la dirección de entrada/salida en vez de dar un giro en ángulo recto.
+// Se "congela" en el primer/último valor conocido fuera de ese rango (el
+// jugador no se detectó aún / ya no se detecta a partir de ahí, mejor
+// quedarse quieto que desaparecer o saltar). Devuelve null si la pista no
+// existe o no tiene cajas.
 function _vedCentroPistaEn(pistas,pistaId,tRel){
   const pista=(pistas||[]).find(p=>p.id===pistaId);
   if(!pista||!pista.cajas||!pista.cajas.length) return null;
@@ -20734,8 +20769,12 @@ function _vedCentroPistaEn(pistas,pistaId,tRel){
   for(let i=0;i<cajas.length-1;i++){
     const a=cajas[i],b=cajas[i+1];
     if(tRel>=a.t&&tRel<=b.t){
-      const f=(b.t===a.t)?0:(tRel-a.t)/(b.t-a.t);
-      return {x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f};
+      const dt=b.t-a.t;
+      if(dt===0) return {x:a.x,y:a.y};
+      const s=(tRel-a.t)/dt;
+      const mxA=_vedTangentePista(cajas,i,'x')*_VED_SPLINE_TENSION, mxB=_vedTangentePista(cajas,i+1,'x')*_VED_SPLINE_TENSION;
+      const myA=_vedTangentePista(cajas,i,'y')*_VED_SPLINE_TENSION, myB=_vedTangentePista(cajas,i+1,'y')*_VED_SPLINE_TENSION;
+      return {x:_vedHermite(a.x,b.x,mxA,mxB,dt,s),y:_vedHermite(a.y,b.y,myA,myB,dt,s)};
     }
   }
   return {x:ultima.x,y:ultima.y};
@@ -21448,6 +21487,23 @@ function _vedRgbAHex(rgb){
   return '#'+rgb.map(v=>Math.round(Math.max(0,Math.min(255,v))).toString(16).padStart(2,'0')).join('');
 }
 function _vedDistRgb(a,b){ return Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]); }
+const _VED_DIST_RGB_MAX=Math.sqrt(3*255*255); // distancia RGB máxima posible (negro-blanco), para normalizar a 0..1
+const _VED_DETECCION_PESO_COLOR=0.03; // peso del color en el coste de emparejamiento — a propósito pequeño: solo debe decidir EMPATES geométricos reñidos (dos pistas casi igual de cerca), nunca imponerse a una detección claramente más cercana en distancia
+const _VED_DETECCION_MUESTRAS_COLOR_RECIENTES=5; // cuántas muestras recientes de color promediar por pista, para no depender de un solo fotograma con mal color (sombra, oclusión parcial, reflejo...)
+// Color medio reciente de una pista (media de sus últimas N muestras, no
+// de todo su historial) — usado como desempate suave en el emparejamiento
+// de abajo. Se usan solo las últimas muestras, no la media de toda la
+// pista, para reaccionar rápido si la pista empieza a seguir a otro
+// jugador por error: cuantas menos muestras "contaminadas" pesen en la
+// media, antes se nota la discrepancia de color y antes deja de ganar el
+// desempate a su favor.
+function _vedColorRecientePista(pista){
+  const muestras=(pista.coloresMuestreados||[]).slice(-_VED_DETECCION_MUESTRAS_COLOR_RECIENTES).map(_vedHexARgb);
+  if(!muestras.length) return [136,136,136];
+  const n=muestras.length;
+  const suma=muestras.reduce((a,c)=>[a[0]+c[0],a[1]+c[1],a[2]+c[2]],[0,0,0]);
+  return [suma[0]/n,suma[1]/n,suma[2]/n];
+}
 // Empareja las detecciones de UN fotograma con las pistas que ya venían
 // siguiéndose, por cercanía (centro a centro, en coordenadas normalizadas
 // 0..1) — más simple que una IoU de cajas y de sobra para la cadencia de
@@ -21469,13 +21525,22 @@ function _vedDistRgb(a,b){ return Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]); }
 // con un radio fijo igual para todos. Además de la distancia, penaliza un
 // cambio de tamaño brusco entre muestras consecutivas (otra señal de que
 // probablemente sea OTRO jugador, no el mismo que se ha acercado/alejado
-// de golpe en una sola muestra).
+// de golpe en una sola muestra), y el color de camiseta reciente de la
+// pista frente al de esta detección (ver _vedColorRecientePista) — este
+// último es justo lo que distingue a dos jugadores de EQUIPOS DISTINTOS
+// que se cruzan muy cerca, el caso donde solo mirar distancia+tamaño
+// confunde con más facilidad sus identidades (p.ej. en un duelo o un
+// córner). Si ambos jugadores visten el mismo color (mismo equipo
+// cruzándose), el color no puede desambiguar — ahí sigue habiendo riesgo
+// de intercambio, como con cualquier tracker sin reconocimiento facial o
+// de dorsal.
 function _vedEmparejarDetecciones(pistasActivas,detecciones,distMax){
   const usadas=new Set();
   const emparejadas=[];
   const sinEmparejar=[];
   detecciones.forEach(det=>{
     let mejor=-1, mejorCoste=Infinity;
+    const colorDet=det.color?_vedHexARgb(det.color):null;
     pistasActivas.forEach((pista,i)=>{
       if(usadas.has(i)) return;
       const ultima=pista.cajas[pista.cajas.length-1];
@@ -21483,7 +21548,8 @@ function _vedEmparejarDetecciones(pistasActivas,detecciones,distMax){
       const umbral=distMax!=null?distMax:Math.max(0.045,Math.hypot(ultima.w||0.05,ultima.h||0.12)*0.9);
       if(dist>=umbral) return;
       const difTam=Math.abs((det.w||0)-(ultima.w||0))+Math.abs((det.h||0)-(ultima.h||0));
-      const coste=dist+difTam*0.5;
+      const colorDist=colorDet?_vedDistRgb(_vedColorRecientePista(pista),colorDet)/_VED_DIST_RGB_MAX:0;
+      const coste=dist+difTam*0.5+colorDist*_VED_DETECCION_PESO_COLOR;
       if(coste<mejorCoste){ mejorCoste=coste; mejor=i; }
     });
     if(mejor>=0){ usadas.add(mejor); emparejadas.push({indicePista:mejor,deteccion:det}); }
@@ -21491,11 +21557,27 @@ function _vedEmparejarDetecciones(pistasActivas,detecciones,distMax){
   });
   return {emparejadas,sinEmparejar};
 }
+// Si una pista queda casi IGUAL de lejos de los dos centros de color que
+// de equipo encontrados (en vez de claramente más cerca de uno), forzarla
+// a "A" o "B" sería inventarse un equipo que no le corresponde — el caso
+// típico es el árbitro (o un portero con una tercera equipación): ni
+// viste la camiseta de un equipo ni la del otro. _VED_EQUIPO_NEUTRAL_FACTOR
+// es la fracción de la distancia ENTRE los dos centros que, como mínimo,
+// debe "sobrar" a favor de uno de los dos para considerar la pista
+// realmente de ese equipo; por debajo de eso, se dejar sin equipo asignado
+// (null → gris, ver _vedColorPorEquipo) en vez de forzar un lado. El suelo
+// absoluto evita que, si los dos equipos tienen colores casi iguales entre
+// sí (centros muy próximos), prácticamente todo acabe marcado como
+// "neutral" por una diferencia mínima de iluminación.
+const _VED_EQUIPO_NEUTRAL_FACTOR=0.65;
+const _VED_EQUIPO_NEUTRAL_SUELO=40;
 // Agrupa las pistas detectadas en 2 equipos por su color medio de
 // camiseta (k-means con k=2 sobre RGB, pocas iteraciones bastan para 2
-// grupos) — asigna "A"/"B" a cada pista.pista.equipo y deja también
-// pista.colorMedio (el color medio de TODAS sus muestras, no solo la
-// última). Con menos de 2 pistas no hay nada que agrupar: todas a "A".
+// grupos) — asigna "A"/"B" a cada pista.pista.equipo (o lo deja sin
+// asignar si no encaja claramente en ninguno de los dos, ver arriba) y
+// deja también pista.colorMedio (el color medio de TODAS sus muestras, no
+// solo la última). Con menos de 2 pistas no hay nada que agrupar: todas a
+// "A".
 function _vedClasificarEquipos(pistas){
   if(!pistas||!pistas.length) return;
   const rgbs=pistas.map(p=>{
@@ -21519,15 +21601,23 @@ function _vedClasificarEquipos(pistas){
       return [suma[0]/idxs.length,suma[1]/idxs.length,suma[2]/idxs.length];
     });
   }
+  const distCentros=_vedDistRgb(centros[0],centros[1]);
+  const umbralNeutral=Math.max(_VED_EQUIPO_NEUTRAL_SUELO,distCentros*_VED_EQUIPO_NEUTRAL_FACTOR);
   rgbs.forEach((c,i)=>{
     const d0=_vedDistRgb(c,centros[0]), d1=_vedDistRgb(c,centros[1]);
+    const masLejos=Math.max(d0,d1), masCerca=Math.min(d0,d1);
+    // "Sobra" a favor del centro más cercano = cuánto más lejos queda el
+    // OTRO centro, en comparación — poco sobrante (el punto queda casi a
+    // mitad de camino entre los dos) es la señal de que no es de ninguno.
+    if((masLejos-masCerca)<umbralNeutral){ pistas[i].equipo=null; return; }
     pistas[i].equipo=(d0<=d1)?'A':'B';
   });
 }
 // Color sugerido para un foco nuevo de "seguir jugador", según el equipo
 // detectado — solo un valor de partida razonable, el usuario lo puede
 // cambiar después con los swatches de siempre, igual que cualquier otro
-// foco.
+// foco. Un equipo null/desconocido (ver _vedClasificarEquipos) usa el
+// mismo gris neutro que ya era el valor por defecto de esta función.
 function _vedColorPorEquipo(equipo){
   if(equipo==='A') return '#39d3f0';
   if(equipo==='B') return '#f85149';
@@ -21541,6 +21631,36 @@ function _vedColorPorEquipo(equipo){
 // en corte.tracking. Se procesa BAJO DEMANDA, solo el tramo de este corte
 // (unos segundos), no el partido entero — pensado para no notarse en un
 // móvil.
+// ── AVISO DE POSIBLE CRUCE/ERROR EN UNA PISTA ───────────────────────
+// Tras detectar, revisa cada pista en busca de un salto de posición
+// implausible entre dos muestras consecutivas — la señal más visible de
+// que el emparejador (ver _vedEmparejarDetecciones) se confundió de
+// jugador en algún punto (p.ej. en un cruce entre dos jugadores del mismo
+// equipo, donde el color no puede desambiguar). No hay forma fiable de
+// saber la velocidad REAL en metros/segundo sin calibrar la cámara, así
+// que en vez de un umbral fijo de velocidad se compara cada pista CONSIGO
+// MISMA: su propia velocidad mediana entre muestras marca lo "normal" para
+// ese jugador en ese plano de cámara, y un tramo varias veces más rápido
+// que su propia mediana es la señal de alarma — con un suelo absoluto para
+// no disparar en una pista casi estática (mediana ~0) por un movimiento
+// perfectamente normal.
+const _VED_SALTO_VELOCIDAD_MIN=0.6; // suelo absoluto (unidades normalizadas/seg) por debajo del cual nunca se avisa, aunque sea varias veces la mediana de una pista muy quieta
+const _VED_SALTO_FACTOR_MEDIANA=3; // cuántas veces la velocidad mediana propia de la pista cuenta ya como salto sospechoso
+function _vedPistaTieneSaltoSospechoso(pista){
+  const cajas=pista.cajas;
+  if(!cajas||cajas.length<3) return false; // con tan pocas muestras no hay "velocidad normal" propia con la que comparar
+  const velocidades=[];
+  for(let i=1;i<cajas.length;i++){
+    const dt=cajas[i].t-cajas[i-1].t;
+    if(dt<=0) continue;
+    velocidades.push(Math.hypot(cajas[i].x-cajas[i-1].x,cajas[i].y-cajas[i-1].y)/dt);
+  }
+  if(velocidades.length<2) return false;
+  const ordenadas=[...velocidades].sort((a,b)=>a-b);
+  const mediana=ordenadas[Math.floor(ordenadas.length/2)];
+  const umbral=Math.max(_VED_SALTO_VELOCIDAD_MIN,mediana*_VED_SALTO_FACTOR_MEDIANA);
+  return velocidades.some(v=>v>umbral);
+}
 async function _vedDetectarJugadoresCorte(corteId){
   const proyecto=_vedProyectoActual(); const corte=proyecto&&(proyecto.cortes||[]).find(c=>c.id===corteId);
   if(!corte) return;
@@ -21566,9 +21686,16 @@ async function _vedDetectarJugadoresCorte(corteId){
   const ctxTmp=canvasTmp.getContext('2d');
   video.pause();
   toast('🔍 Detectando jugadores en este corte...');
+  // Total de muestras que va a analizar este corte — para dar feedback
+  // real de progreso (ver más abajo) en vez de solo el aviso genérico de
+  // "puede tardar" de arriba: en un corte largo o un móvil modesto, sin
+  // esto no hay forma de distinguir "está trabajando" de "se ha colgado".
+  const totalMuestras=Math.floor(duracion/_VED_DETECCION_INTERVALO)+1;
+  const estadoTxtDeteccion=document.getElementById('ved-estado-deteccion');
   let pistasActivas=[], pistasTerminadas=[];
   try{
     for(let t=0;t<=duracion;t+=_VED_DETECCION_INTERVALO){
+      if(estadoTxtDeteccion) estadoTxtDeteccion.textContent='⏳ Analizando muestra '+(Math.round(t/_VED_DETECCION_INTERVALO)+1)+'/'+totalMuestras+'...';
       await _vedBuscarEnVideo(video,corte.inicio+t);
       ctxTmp.drawImage(video,0,0,canvasTmp.width,canvasTmp.height);
       // Horizonte del césped de ESTE fotograma (ver la sección "ENMASCARAR
@@ -21630,6 +21757,7 @@ async function _vedDetectarJugadoresCorte(corteId){
     toast('❌ Error detectando jugadores: '+(e&&e.message||e),true);
     if(estadoBtn){ estadoBtn.disabled=false; estadoBtn.textContent='🔍 Detectar jugadores'; }
     if(!estabaEnPausa) video.play().catch(()=>{});
+    _vedActualizarEstadoDeteccion(); // deja el texto de estado como antes de empezar, no a medias de "Analizando muestra X/Y..."
     return;
   }
   pistasTerminadas.push(...pistasActivas);
@@ -21641,15 +21769,17 @@ async function _vedDetectarJugadoresCorte(corteId){
     version:1,
     intervaloMuestreo:_VED_DETECCION_INTERVALO,
     generadoEn:new Date().toISOString(),
-    pistas:pistasValidas.map(p=>({id:p.id,equipo:p.equipo,colorMedio:p.colorMedio,cajas:p.cajas})),
+    pistas:pistasValidas.map(p=>({id:p.id,equipo:p.equipo,colorMedio:p.colorMedio,cajas:p.cajas,sospechosa:_vedPistaTieneSaltoSospechoso(p)})),
   };
   saveVDB();
   video.currentTime=tiempoOriginal;
   if(!estabaEnPausa) video.play().catch(()=>{});
   if(estadoBtn){ estadoBtn.disabled=false; }
   _vedActualizarEstadoDeteccion();
+  const nSospechosas=corte.tracking.pistas.filter(p=>p.sospechosa).length;
   toast(corte.tracking.pistas.length
-    ?('✅ '+corte.tracking.pistas.length+' jugador'+(corte.tracking.pistas.length===1?'':'es')+' detectado'+(corte.tracking.pistas.length===1?'':'s')+' — elige la herramienta 🎯 Seguir jugador para que un foco siga a uno')
+    ?('✅ '+corte.tracking.pistas.length+' jugador'+(corte.tracking.pistas.length===1?'':'es')+' detectado'+(corte.tracking.pistas.length===1?'':'s')+' — elige la herramienta 🎯 Seguir jugador para que un foco siga a uno'
+      +(nSospechosas?(' · ⚠️ '+nSospechosas+' con algún salto raro, revisa antes de exportar'):''))
     :'⚠️ No se ha detectado a ningún jugador en este corte (prueba con el vídeo algo más cerca o más claro)',
     !corte.tracking.pistas.length);
   _vedRedibujarOverlayTrabajo();
@@ -21666,11 +21796,13 @@ function _vedActualizarEstadoDeteccion(){
   const pistas=(corte&&corte.tracking&&corte.tracking.pistas)||[];
   const n=pistas.length;
   const nManual=pistas.filter(p=>p.manual).length;
+  const nSospechosas=pistas.filter(p=>p.sospechosa).length;
   estadoBtn.textContent=n?'🔄 Repetir detección':'🔍 Detectar jugadores';
   let txt='Sin detectar todavía en este corte';
   if(n){
     txt='👥 '+n+' jugador'+(n===1?'':'es')+' en este corte';
     if(nManual) txt+=' ('+nManual+' a mano)';
+    if(nSospechosas) txt+=' · ⚠️ '+nSospechosas+' con salto raro';
   }
   estadoTxt.textContent=txt;
 }
@@ -21737,6 +21869,14 @@ function _vedDetenerGrabacionManual(){
   // que la cámara lenta nunca se quede "pegada" fuera de este modo.
   const video=document.getElementById('ved-video');
   if(video) video.playbackRate=1;
+  // Tras corregir/grabar a mano, se recalcula el aviso de "salto raro"
+  // (ver _vedPistaTieneSaltoSospechoso) de ESA pista — lo normal es que
+  // una corrección manual arregle justo el tramo que lo disparó, así que
+  // no tiene sentido dejar el aviso puesto con datos ya desactualizados.
+  const proyectoG=_vedProyectoActual();
+  const corteG=proyectoG&&(proyectoG.cortes||[]).find(c=>c.id===g.corteId);
+  const pistaG=corteG&&corteG.tracking&&(corteG.tracking.pistas||[]).find(p=>p.id===g.pistaId);
+  if(pistaG) pistaG.sospechosa=_vedPistaTieneSaltoSospechoso(pistaG);
   saveVDB();
   _vedActualizarEstadoDeteccion();
   toast('✅ Seguimiento manual guardado');
@@ -22883,6 +23023,17 @@ function _vedDibujarPistasDetectadas(ctx,box,pistas,tRel){
     ctx.fillStyle=col;
     const r=5;
     ctx.beginPath(); ctx.arc(X(centro.x),Y(centro.y)-h/2-8,r,0,Math.PI*2); ctx.fill();
+    // Pista marcada como sospechosa (salto de posición implausible en
+    // algún tramo, ver _vedPistaTieneSaltoSospechoso) — aviso visual justo
+    // encima, para saber de un vistazo a cuál conviene vigilar o corregir
+    // a mano antes de exportar, sin tener que adivinarlo revisando el
+    // vídeo entero.
+    if(pista.sospechosa){
+      ctx.font='13px sans-serif';
+      ctx.textAlign='center';
+      ctx.fillText('⚠️',X(centro.x),Y(centro.y)-h/2-16);
+      ctx.textAlign='left';
+    }
   });
   ctx.restore();
 }
@@ -23000,6 +23151,37 @@ function _vedNombreArchivoCorte(proyecto,corte){
 // de pista — el archivo se queda cortado a la mitad sin ningún error que
 // lo delate. Mejor un combinado mudo pero completo que uno "completo" que
 // en realidad se corta en el primer cambio de partido.
+// Exporta la lista de cortes/eventos del proyecto ABIERTO como una tabla
+// Excel — categoría, zona, etiqueta libre, resultado y tiempos de cada
+// corte. A diferencia del resto de exportaciones de este editor (que
+// generan vídeo), esto exporta solo los DATOS, para quien quiera cruzarlos
+// en Excel/Power BI o pasárselos a alguien que no necesita ver el vídeo en
+// sí. Usa xlsx (SheetJS), ya cargado en la app para el resto de
+// exportaciones Excel.
+function _vedExportarEventosExcel(){
+  const proyecto=_vedProyectoActual();
+  if(!proyecto){ toast('No hay ningún proyecto abierto',true); return; }
+  const cortes=proyecto.cortes||[];
+  if(!cortes.length){ toast('Este proyecto todavía no tiene ningún corte que exportar',true); return; }
+  const filas=[['Inicio','Fin','Duración (s)','Categoría','Zona','Etiqueta','Resultado']];
+  cortes.forEach(c=>{
+    filas.push([
+      _vedFormatoTiempo(c.inicio),
+      _vedFormatoTiempo(c.fin),
+      +(c.fin-c.inicio).toFixed(1),
+      c.categoria||'',
+      c.zona?_vedEtiquetaZona(c.zona):'',
+      c.etiqueta||'',
+      c.resultado||'',
+    ]);
+  });
+  const WB=XLSX.utils.book_new();
+  const ws=XLSX.utils.aoa_to_sheet([['CORTES · '+(proyecto.nombre||'')],[],...filas]);
+  ws['!cols']=[{wch:10},{wch:10},{wch:12},{wch:22},{wch:20},{wch:32},{wch:12}];
+  XLSX.utils.book_append_sheet(WB,ws,'Cortes');
+  XLSX.writeFile(WB,`Scout_Cortes_${(proyecto.nombre||'proyecto').replace(/\s+/g,'_')}.xlsx`);
+  toast('📊 Excel de cortes exportado');
+}
 async function _vedExportarCortes(items){
   if(!items||!items.length) throw new Error('Nada que exportar');
   const proyectoActual=_vedProyectoActual();
