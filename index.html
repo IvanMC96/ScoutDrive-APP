@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title id="page-title">Scoutdrive</title>
-<meta name="app-version" content="2026-12-28-1">
+<meta name="app-version" content="2026-12-29-1">
 
 <!-- ── AUTO-ACTUALIZACIÓN — comprueba si hay una versión más reciente
      publicada (al abrir la app y cada vez que se vuelve a ella tras
@@ -5384,6 +5384,15 @@ const VISTAS=['inicio','jugadores-db','jugador-ed','equipos-db','equipo-ed','par
 
 let _navHistory=['inicio'];
 function navTo(sec,_esVolver){
+  // Si salimos del editor de vídeo hacia cualquier otra sección mientras
+  // el vídeo estaba reproduciéndose, lo pausamos: cambiar de pestaña solo
+  // hace display:none sobre la vista anterior, así que un <video> en
+  // reproducción se queda decodificando fotogramas (y gastando
+  // batería/CPU) en segundo plano hasta que se vuelve a abrir el editor.
+  if(currentSection==='edicion-video-ed' && sec!=='edicion-video-ed'){
+    const vedVideo=document.getElementById('ved-video');
+    if(vedVideo && !vedVideo.paused) vedVideo.pause();
+  }
   if(!_esVolver && sec!==currentSection){
     _navHistory.push(sec);
     if(_navHistory.length>40) _navHistory.shift();
@@ -12854,8 +12863,8 @@ function _actualizarFiltrosPartidos(){
     return na!==nb?na-nb:a.localeCompare(b);
   });
   const equipos=[...new Set([...pDB.map(p=>p.local),...pDB.map(p=>p.visitante)].filter(Boolean))].sort();
-  selJ.innerHTML='<option value="">Todas las jornadas</option>'+jornadas.map(j=>`<option value="${j}" ${j===curJ?'selected':''}>${/^\d+$/.test(j)?'Jornada '+j:j}</option>`).join('');
-  selE.innerHTML='<option value="">Todos los equipos</option>'+equipos.map(e=>`<option value="${e}" ${e===curE?'selected':''}>${e}</option>`).join('');
+  selJ.innerHTML='<option value="">Todas las jornadas</option>'+jornadas.map(j=>`<option value="${eH(j)}" ${j===curJ?'selected':''}>${/^\d+$/.test(j)?'Jornada '+eH(j):eH(j)}</option>`).join('');
+  selE.innerHTML='<option value="">Todos los equipos</option>'+equipos.map(e=>`<option value="${eH(e)}" ${e===curE?'selected':''}>${eH(e)}</option>`).join('');
 }
 
 // Rellena, con lo que el propio usuario ya haya ido metiendo en partidos,
@@ -21534,27 +21543,106 @@ function _vedColorRecientePista(pista){
 // cruzándose), el color no puede desambiguar — ahí sigue habiendo riesgo
 // de intercambio, como con cualquier tracker sin reconocimiento facial o
 // de dorsal.
+// Algoritmo húngaro (Kuhn-Munkres) clásico O(n³) para el problema de
+// asignación: dada una matriz de costes CUADRADA "costo" (n×n), devuelve
+// un array "asignacion" con asignacion[fila]=columna (ambos 0-indexados)
+// que minimiza la SUMA TOTAL de costes de la asignación completa — a
+// diferencia de un emparejamiento "greedy" (voraz), que decide pareja a
+// pareja sin poder deshacer una elección anterior aunque deje a otra pista
+// peor emparejada de lo necesario. Implementación estándar con
+// potenciales (misma que usan trackers de referencia tipo SORT/ByteTrack
+// para resolver este mismo problema).
+function _vedAsignacionOptima(costo){
+  const n=costo.length;
+  const INF=Number.MAX_SAFE_INTEGER/4;
+  const u=new Array(n+1).fill(0), v=new Array(n+1).fill(0);
+  const p=new Array(n+1).fill(0), way=new Array(n+1).fill(0);
+  for(let i=1;i<=n;i++){
+    p[0]=i;
+    let j0=0;
+    const minv=new Array(n+1).fill(INF);
+    const used=new Array(n+1).fill(false);
+    do{
+      used[j0]=true;
+      const i0=p[j0];
+      let delta=INF, j1=-1;
+      for(let j=1;j<=n;j++){
+        if(!used[j]){
+          const cur=costo[i0-1][j-1]-u[i0]-v[j];
+          if(cur<minv[j]){ minv[j]=cur; way[j]=j0; }
+          if(minv[j]<delta){ delta=minv[j]; j1=j; }
+        }
+      }
+      for(let j=0;j<=n;j++){
+        if(used[j]){ u[p[j]]+=delta; v[j]-=delta; }
+        else{ minv[j]-=delta; }
+      }
+      j0=j1;
+    }while(p[j0]!==0);
+    do{
+      const j1=way[j0];
+      p[j0]=p[j1];
+      j0=j1;
+    }while(j0!==0);
+  }
+  const asignacion=new Array(n).fill(-1);
+  for(let j=1;j<=n;j++){ if(p[j]>0) asignacion[p[j]-1]=j-1; }
+  return asignacion;
+}
+// Empareja cada detección de la muestra actual con la pista (jugador ya
+// detectado antes) más adecuada. Antes decidía de forma GREEDY: recorría
+// las detecciones una a una y le daba a cada una la mejor pista libre
+// disponible EN ESE MOMENTO, sin poder reconsiderar — en escenas con
+// varios cruces simultáneos, eso podía "gastar" la mejor pista en una
+// detección que tenía una segunda opción casi igual de buena, dejando a
+// otra detección con una pista peor de la que le correspondía en
+// conjunto. Ahora se calcula la matriz de costes completa
+// (detección×pista: distancia + diferencia de tamaño + distancia de color
+// de camiseta) y se resuelve como una ASIGNACIÓN ÓPTIMA (húngaro) que
+// minimiza el coste total de todas las parejas a la vez — el mismo
+// enfoque que usan los trackers de referencia (SORT/DeepSORT/ByteTrack)
+// en vez de un vecino-más-cercano voraz. Los pares que superan el umbral
+// de distancia de esa pista se marcan como inviables (coste centinela) y
+// se descartan después igual que antes (quedan en sinEmparejar), aunque
+// el algoritmo se vea obligado a "usarlos" por la necesidad de cuadrar la
+// matriz.
 function _vedEmparejarDetecciones(pistasActivas,detecciones,distMax){
-  const usadas=new Set();
-  const emparejadas=[];
-  const sinEmparejar=[];
-  detecciones.forEach(det=>{
-    let mejor=-1, mejorCoste=Infinity;
+  const nDet=detecciones.length, nPis=pistasActivas.length;
+  if(!nDet) return {emparejadas:[],sinEmparejar:[]};
+  if(!nPis) return {emparejadas:[],sinEmparejar:detecciones.slice()};
+  const INFEASIBLE=1e6;
+  const costos=detecciones.map(det=>{
     const colorDet=det.color?_vedHexARgb(det.color):null;
-    pistasActivas.forEach((pista,i)=>{
-      if(usadas.has(i)) return;
+    return pistasActivas.map(pista=>{
       const ultima=pista.cajas[pista.cajas.length-1];
       const dist=Math.hypot(ultima.x-det.cx,ultima.y-det.cy);
       const umbral=distMax!=null?distMax:Math.max(0.045,Math.hypot(ultima.w||0.05,ultima.h||0.12)*0.9);
-      if(dist>=umbral) return;
+      if(dist>=umbral) return INFEASIBLE;
       const difTam=Math.abs((det.w||0)-(ultima.w||0))+Math.abs((det.h||0)-(ultima.h||0));
       const colorDist=colorDet?_vedDistRgb(_vedColorRecientePista(pista),colorDet)/_VED_DIST_RGB_MAX:0;
-      const coste=dist+difTam*0.5+colorDist*_VED_DETECCION_PESO_COLOR;
-      if(coste<mejorCoste){ mejorCoste=coste; mejor=i; }
+      return dist+difTam*0.5+colorDist*_VED_DETECCION_PESO_COLOR;
     });
-    if(mejor>=0){ usadas.add(mejor); emparejadas.push({indicePista:mejor,deteccion:det}); }
-    else sinEmparejar.push(det);
   });
+  // El algoritmo exige una matriz cuadrada: se rellena con filas/columnas
+  // "fantasma" de coste inviable, que solo se usan si no queda más
+  // remedio (y que luego se descartan como "sin emparejar").
+  const n=Math.max(nDet,nPis);
+  const costoCuadrado=[];
+  for(let i=0;i<n;i++){
+    const fila=new Array(n).fill(INFEASIBLE);
+    if(i<nDet){ for(let j=0;j<nPis;j++) fila[j]=costos[i][j]; }
+    costoCuadrado.push(fila);
+  }
+  const asignacion=_vedAsignacionOptima(costoCuadrado);
+  const emparejadas=[], sinEmparejar=[];
+  for(let i=0;i<nDet;i++){
+    const j=asignacion[i];
+    if(j>=0 && j<nPis && costos[i][j]<INFEASIBLE){
+      emparejadas.push({indicePista:j,deteccion:detecciones[i]});
+    }else{
+      sinEmparejar.push(detecciones[i]);
+    }
+  }
   return {emparejadas,sinEmparejar};
 }
 // Si una pista queda casi IGUAL de lejos de los dos centros de color que
